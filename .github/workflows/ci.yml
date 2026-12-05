@@ -1,0 +1,68 @@
+name: Qlear CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  contracts:
+    name: Foundry Shanghai Build & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: nightly
+
+      - name: Compile contracts for Shanghai EVM
+        working-directory: contracts
+        run: forge build
+
+      - name: Check Shanghai EVM opcode safety
+        run: node tools/check-shanghai.mjs contracts/out
+
+      - name: Run unit, fuzz, negative-control, and invariant tests
+        working-directory: contracts
+        run: forge test --no-match-path "test/fork/*" -vv --fuzz-runs 1024
+
+  typescript:
+    name: SDK, MCP & Web Console Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Typecheck workspace
+        run: pnpm -r typecheck
+
+      - name: Run SDK and MCP tests
+        run: pnpm test
+
+      - name: Build Next.js console
+        run: pnpm --filter web build

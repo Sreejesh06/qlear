@@ -1,0 +1,23 @@
+node_modules/
+.next/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets and local state
+.env*
+!.env.example
+!**/.env.example
+*.db
+*.sqlite
+token.json
+profile.json
+*.pem
+*.key
+
+# foundry build artifacts
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+.DS_Store
