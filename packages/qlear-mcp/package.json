@@ -1,0 +1,40 @@
+{
+  "name": "@qlear/mcp",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Stdio Model Context Protocol (MCP) server for Qlear on QDay Aevum: ERC-8004 payee verification, mandate preflight, quarantined HTTP x402 SLA payments, ERC-6551 Note inspection, automatic SLA chargebacks, and Abelian finality tracking.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "qlear-mcp": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node ./dist/cli.js",
+    "dev": "tsx ./src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@qlear/sdk": "workspace:*",
+    "viem": "^2.57.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.9.3",
+    "vitest": "^3.0.7"
+  }
+}

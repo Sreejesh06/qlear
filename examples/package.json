@@ -1,0 +1,23 @@
+{
+  "name": "examples",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "verify-pqc": "tsx --env-file-if-exists=.env src/verify-pqc.ts",
+    "x402-sla-demo": "tsx --env-file-if-exists=.env src/x402-sla-demo.ts",
+    "smart-account-bundler": "tsx --env-file-if-exists=.env src/smart-account-bundler.ts",
+    "check-finality": "tsx --env-file-if-exists=.env src/check-finality.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@qlear/sdk": "workspace:*",
+    "viem": "^2.57.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.9.3"
+  }
+}

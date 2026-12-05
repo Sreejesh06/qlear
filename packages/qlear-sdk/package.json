@@ -1,0 +1,82 @@
+{
+  "name": "@qlear/sdk",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "TypeScript SDK for Qlear on QDay Aevum: chain resilience, 6-decimal tUSD8 EIP-3009 helpers, FIPS 204 ML-DSA-65 signer, HTTP x402 SLA verifier, ERC-4337 Kernel v3.1 bundler client, and Abelian finality tracker.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./chain": {
+      "types": "./dist/chain.d.ts",
+      "import": "./dist/chain.js",
+      "default": "./dist/chain.js"
+    },
+    "./tusd8": {
+      "types": "./dist/tusd8.d.ts",
+      "import": "./dist/tusd8.js",
+      "default": "./dist/tusd8.js"
+    },
+    "./pqc": {
+      "types": "./dist/pqc.d.ts",
+      "import": "./dist/pqc.js",
+      "default": "./dist/pqc.js"
+    },
+    "./x402": {
+      "types": "./dist/x402.d.ts",
+      "import": "./dist/x402.js",
+      "default": "./dist/x402.js"
+    },
+    "./slaVerifier": {
+      "types": "./dist/slaVerifier.d.ts",
+      "import": "./dist/slaVerifier.js",
+      "default": "./dist/slaVerifier.js"
+    },
+    "./smartAccount": {
+      "types": "./dist/smartAccount.d.ts",
+      "import": "./dist/smartAccount.js",
+      "default": "./dist/smartAccount.js"
+    },
+    "./logsAndFinality": {
+      "types": "./dist/logsAndFinality.d.ts",
+      "import": "./dist/logsAndFinality.js",
+      "default": "./dist/logsAndFinality.js"
+    },
+    "./abis": {
+      "types": "./dist/abis.d.ts",
+      "import": "./dist/abis.js",
+      "default": "./dist/abis.js"
+    },
+    "./protocol": {
+      "types": "./dist/protocol.d.ts",
+      "import": "./dist/protocol.js",
+      "default": "./dist/protocol.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepare": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.5.0",
+    "@noble/post-quantum": "^0.7.1",
+    "@scure/bip39": "^2.4.0",
+    "viem": "^2.57.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.0.7"
+  }
+}
