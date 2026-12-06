@@ -1,0 +1,294 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { parseAbi } from "viem";
+import {
+  useAccount,
+  useConnect,
+  useConnectors,
+  useDisconnect,
+  useReadContract,
+  type Connector,
+} from "wagmi";
+import {
+  TUSD8_ADDRESS,
+  TUSD8_DECIMALS,
+  formatTusd8,
+  shortHex,
+  walletAddChainParams,
+} from "@/lib/chains";
+import { explainError } from "@/lib/errors";
+import { useNetwork } from "@/lib/network";
+
+const erc20BalanceAbi = parseAbi([
+  "function balanceOf(address account) view returns (uint256)",
+]);
+
+interface EIP1193Provider {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+}
+
+/**
+ * EIP-6963 & Injected Browser Wallet Connector.
+ * Enforces QDay Aevum connection sequence:
+ *   1. wallet_switchEthereumChain / wallet_addEthereumChain (0xabe5 or 0x6b6f2)
+ *   2. eth_requestAccounts / wagmi connectAsync
+ */
+export function ConnectWalletButton() {
+  const { net, deployments } = useNetwork();
+  const { address, isConnected, chainId, connector: activeConnector } = useAccount();
+  const connectors = useConnectors();
+  const { connectAsync } = useConnect();
+  const { disconnect } = useDisconnect();
+
+  const [open, setOpen] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  const tusd8Address = deployments.tusd8 ?? TUSD8_ADDRESS;
+  const onTargetChain = isConnected && chainId === net.chain.id;
+
+  const tusd8Balance = useReadContract({
+    address: tusd8Address,
+    abi: erc20BalanceAbi,
+    functionName: "balanceOf",
+    args: address ? [address] : undefined,
+    chainId: net.chain.id,
+    query: { enabled: onTargetChain && Boolean(address) },
+  });
+
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    function handleClickOutside(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    if (open) {
+      document.addEventListener("keydown", handleKey);
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [open]);
+
+  async function ensureChainBeforeAccounts(provider: EIP1193Provider) {
+    try {
+      await provider.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: net.hexChainId }],
+      });
+    } catch (switchErr: unknown) {
+      const code = (switchErr as { code?: number })?.code;
+      const msg = String((switchErr as { message?: string })?.message ?? switchErr);
+      if (code === 4902 || /unrecognized|not added|unknown chain|chainId/i.test(msg)) {
+        await provider.request({
+          method: "wallet_addEthereumChain",
+          params: [walletAddChainParams(net)],
+        });
+        await provider.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: net.hexChainId }],
+        });
+      } else {
+        throw switchErr;
+      }
+    }
+  }
+
+  async function handleConnect(connector: Connector) {
+    setErrorMsg(null);
+    setBusyId(connector.uid);
+    try {
+      const rawProvider = (await connector.getProvider().catch(() => null)) as
+        | EIP1193Provider
+        | null;
+      const fallbackWindowProvider =
+        typeof window !== "undefined"
+          ? ((window as unknown as { ethereum?: EIP1193Provider }).ethereum ?? null)
+          : null;
+      const provider = rawProvider ?? fallbackWindowProvider;
+
+      if (!provider) {
+        throw new Error(
+          "No EIP-6963 or injected wallet extension detected. Use the built-in ephemeral session + ML-DSA-65 signer on this page, or install MetaMask / Rabby.",
+        );
+      }
+
+      // Mandatory: switch/add target Aevum chain (0xabe5 / 0x6b6f2) BEFORE eth_requestAccounts
+      await ensureChainBeforeAccounts(provider);
+      await connectAsync({ connector, chainId: net.chain.id });
+      setOpen(false);
+    } catch (err) {
+      setErrorMsg(explainError(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleWatchAsset() {
+    if (!activeConnector) return;
+    try {
+      const provider = (await activeConnector.getProvider()) as EIP1193Provider;
+      await provider.request({
+        method: "wallet_watchAsset",
+        params: [
+          {
+            type: "ERC20",
+            options: {
+              address: tusd8Address,
+              symbol: "tUSD8",
+              decimals: TUSD8_DECIMALS,
+            },
+          },
+        ] as unknown as unknown[],
+      });
+    } catch {
+      // Wallet declined or unsupported
+    }
+  }
+
+  const dedupedConnectors = connectors.filter(
+    (c, idx, arr) => arr.findIndex((other) => other.name === c.name) === idx,
+  );
+
+  return (
+    <div className="relative" ref={wrapperRef}>
+      {isConnected && address ? (
+        <button
+          type="button"
+          className="btn-secondary text-xs sm:text-sm"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+        >
+          <span
+            className="inline-block h-2 w-2 rounded-full"
+            style={{ backgroundColor: onTargetChain ? "#059669" : "#dc2626" }}
+            aria-hidden="true"
+          />
+          <span className="mono tabular-nums">{shortHex(address, 6, 4)}</span>
+          {onTargetChain && tusd8Balance.data !== undefined && (
+            <span className="hidden md:inline text-slate-600 mono tabular-nums border-l border-slate-200 pl-2">
+              {formatTusd8(tusd8Balance.data)} tUSD8
+            </span>
+          )}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="btn-secondary text-xs sm:text-sm"
+          onClick={() => {
+            setErrorMsg(null);
+            setOpen((v) => !v);
+          }}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+        >
+          <span>Connect Wallet</span>
+        </button>
+      )}
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Browser wallet connection"
+          className="ledger-card absolute right-0 z-50 mt-2 w-80 p-4 shadow-lg"
+        >
+          {isConnected && address ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {activeConnector?.name ?? "Connected Wallet"}
+                  </div>
+                  <div className="mono text-sm font-semibold tabular-nums">
+                    {shortHex(address, 10, 6)}
+                  </div>
+                </div>
+                <span className="mono text-xs text-slate-500 tabular-nums">
+                  Chain {chainId}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-600">tUSD8 Balance (6 dec)</span>
+                <span className="mono font-semibold tabular-nums">
+                  {tusd8Balance.data !== undefined
+                    ? `${formatTusd8(tusd8Balance.data)} tUSD8`
+                    : "—"}
+                </span>
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  className="btn-secondary flex-1 text-xs"
+                  onClick={() => void handleWatchAsset()}
+                >
+                  Track tUSD8
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary flex-1 text-xs text-red-700"
+                  onClick={() => {
+                    disconnect();
+                    setOpen(false);
+                  }}
+                >
+                  Disconnect
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">
+                  Connect Browser Wallet
+                </div>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Switches wallet to{" "}
+                  <span className="mono font-medium">
+                    {net.shortLabel} ({net.hexChainId})
+                  </span>{" "}
+                  before requesting account permissions. Optional for Judge Theatre.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {dedupedConnectors.map((connector) => (
+                  <button
+                    key={connector.uid}
+                    type="button"
+                    disabled={Boolean(busyId)}
+                    onClick={() => void handleConnect(connector)}
+                    className="btn-secondary w-full justify-between text-xs"
+                  >
+                    <span>{connector.name === "Injected" ? "Browser Wallet (MetaMask / Rabby)" : connector.name}</span>
+                    <span className="mono text-[11px] text-slate-500">
+                      {busyId === connector.uid ? "Switching..." : "EIP-6963"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="rounded-md border border-red-200 bg-red-50 p-2.5 text-xs text-red-800"
+                >
+                  {errorMsg}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

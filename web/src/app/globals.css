@@ -1,0 +1,308 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f5f7fa;
+  --bg-header: #ffffff;
+  --surface: #ffffff;
+  --surface-subtle: #f0f3f8;
+  --surface-terminal: #0c121e;
+  --border: #dce2ec;
+  --border-strong: #c3cddc;
+  --ink: #0b1220;
+  --ink-secondary: #334155;
+  --ink-muted: #526075;
+  --ink-terminal: #e2e8f0;
+
+  --accent: #004eeb;
+  --accent-hover: #003ec2;
+  --accent-soft: #edf3ff;
+  --accent-border: #bfd3ff;
+
+  --settled-bg: #ecfdf5;
+  --settled-text: #065f46;
+  --settled-border: #a7f3d0;
+
+  --vault-bg: #eff4ff;
+  --vault-text: #1e40af;
+  --vault-border: #bfdbfe;
+
+  --chargeback-bg: #fff7ed;
+  --chargeback-text: #9a3412;
+  --chargeback-border: #fed7aa;
+
+  --lockout-bg: #fef2f2;
+  --lockout-text: #991b1b;
+  --lockout-border: #fecaca;
+
+  --quantum-bg: #f0fdfa;
+  --quantum-text: #115e59;
+  --quantum-border: #99f6e4;
+
+  --font-sans: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums,
+table,
+.mono,
+code {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Institutional card & ledger surfaces */
+.ledger-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(11, 18, 32, 0.04);
+  min-width: 0;
+}
+
+.ledger-panel {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.wire-terminal {
+  background: var(--surface-terminal);
+  color: var(--ink-terminal);
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-x: auto;
+}
+
+/* Semantic Status Pills */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.pill-vault {
+  background: var(--vault-bg);
+  color: var(--vault-text);
+  border-color: var(--vault-border);
+}
+.pill-vault .status-pill-dot {
+  background: #2563eb;
+}
+
+.pill-settled {
+  background: var(--settled-bg);
+  color: var(--settled-text);
+  border-color: var(--settled-border);
+}
+.pill-settled .status-pill-dot {
+  background: #059669;
+}
+
+.pill-chargeback {
+  background: var(--chargeback-bg);
+  color: var(--chargeback-text);
+  border-color: var(--chargeback-border);
+}
+.pill-chargeback .status-pill-dot {
+  background: #ea580c;
+}
+
+.pill-lockout {
+  background: var(--lockout-bg);
+  color: var(--lockout-text);
+  border-color: var(--lockout-border);
+}
+.pill-lockout .status-pill-dot {
+  background: #dc2626;
+}
+
+.pill-quantum {
+  background: var(--quantum-bg);
+  color: var(--quantum-text);
+  border-color: var(--quantum-border);
+}
+.pill-quantum .status-pill-dot {
+  background: #0d9488;
+}
+
+.pill-neutral {
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  border-color: var(--border);
+}
+.pill-neutral .status-pill-dot {
+  background: #64748b;
+}
+
+/* Buttons */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 7px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-subtle);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 7px;
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.input-ledger {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13.5px;
+  transition: border-color 140ms ease;
+}
+
+.input-ledger:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(0, 78, 235, 0.14);
+}
+
+/* Tiered Reduced Motion (WCAG 2.3.3 / C39) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Tier 3: Preserve short non-vestibular color & opacity transitions */
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger,
+  .input-ledger,
+  .tier3-fade {
+    transition: opacity 140ms ease, background-color 140ms ease, border-color 140ms ease !important;
+  }
+
+  .motion-pulse {
+    animation: none !important;
+  }
+}
