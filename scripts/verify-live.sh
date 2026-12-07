@@ -32,10 +32,14 @@ echo "[2/5] Probing live QDay Aevum RPC (${AEVUM_RPC}) and Bundler (${AEVUM_BUND
 AEVUM_RPC="$AEVUM_RPC" AEVUM_BUNDLER="$AEVUM_BUNDLER" ROOT_DIR="$ROOT_DIR" pnpm --filter @qlear/sdk exec node --input-type=module <<'EOF'
 import fs from "node:fs";
 import path from "node:path";
+import { createPublicClient, http } from "viem";
 import {
+  QlearSLANoteAbi,
+  aevumTestnet,
+  encodeEthActMLDSA65Calldata,
+  formatTusd8,
   generateMLDSA65Keypair,
   signMLDSA65,
-  encodeEthActMLDSA65Calldata,
 } from "./dist/index.js";
 
 const rpcUrl = process.env.AEVUM_RPC || "https://rpc-test.qday.info";
@@ -109,32 +113,56 @@ if (decimals !== 6) {
 }
 console.log(`  tUSD8 Decimals Verified    : ${decimals} (1.000000 tUSD8 = 1,000,000 raw units)`);
 
-// Check deployed Qlear contracts on Chain 44005 if addresses.json is populated
+// Verify all 7 deployed Qlear contracts on live Chain 44005 + live QlearSLANote state
 const addressesPath = path.join(rootDir, "deployments", "addresses.json");
-if (fs.existsSync(addressesPath)) {
-  const addressesJson = JSON.parse(fs.readFileSync(addressesPath, "utf8"));
-  const qlear44005 = addressesJson?.["44005"]?.contracts ?? {};
-  const qlearKeys = [
-    "EthActMLDSA65Adapter",
-    "QlearERC6551Registry",
-    "QlearNoteAccountImpl",
-    "QlearERC8004Registry",
-    "QlearSLANote",
-    "QlearHybridTreasury",
-    "QlearTreasuryFactory",
-  ];
-  for (const key of qlearKeys) {
-    const addr = qlear44005[key];
-    if (typeof addr === "string" && addr.startsWith("0x")) {
-      const code = await rpcCall(rpcUrl, "eth_getCode", [addr, "latest"]);
-      const byteLen = (code.length - 2) / 2;
-      if (byteLen === 0) {
-        throw new Error(`Recorded Chain 44005 deployment ${key} (${addr}) has empty bytecode`);
-      }
-      console.log(`  ${key.padEnd(26)} : ${addr} (${byteLen} bytes on Chain 44005)`);
-    }
-  }
+if (!fs.existsSync(addressesPath)) {
+  throw new Error(`Missing deployments/addresses.json at ${addressesPath}`);
 }
+const addressesJson = JSON.parse(fs.readFileSync(addressesPath, "utf8"));
+const qlear44005 = addressesJson?.["44005"]?.contracts ?? {};
+const qlearKeys = [
+  "EthActMLDSA65Adapter",
+  "QlearERC6551Registry",
+  "QlearNoteAccountImpl",
+  "QlearERC8004Registry",
+  "QlearSLANote",
+  "QlearHybridTreasury",
+  "QlearTreasuryFactory",
+];
+for (const key of qlearKeys) {
+  const addr = qlear44005[key];
+  if (typeof addr !== "string" || !addr.startsWith("0x")) {
+    throw new Error(`Missing Chain 44005 address for ${key} in deployments/addresses.json`);
+  }
+  const code = await rpcCall(rpcUrl, "eth_getCode", [addr, "latest"]);
+  const byteLen = (code.length - 2) / 2;
+  if (byteLen === 0) {
+    throw new Error(`Recorded Chain 44005 deployment ${key} (${addr}) has empty bytecode`);
+  }
+  console.log(`  ${key.padEnd(26)} : ${addr} (${byteLen} bytes on Chain 44005)`);
+}
+
+// Verify totalNotes >= 4 and escrow conservation on live Chain 44005 QlearSLANote
+const liveClient = createPublicClient({ chain: aevumTestnet, transport: http(rpcUrl) });
+const slaNoteAddr = qlear44005.QlearSLANote;
+const [liveTotalNotes, liveFunded, liveSettled, liveRefunded, liveLocked] = await Promise.all([
+  liveClient.readContract({ address: slaNoteAddr, abi: QlearSLANoteAbi, functionName: "totalNotes" }),
+  liveClient.readContract({ address: slaNoteAddr, abi: QlearSLANoteAbi, functionName: "totalFunded" }),
+  liveClient.readContract({ address: slaNoteAddr, abi: QlearSLANoteAbi, functionName: "totalSettled" }),
+  liveClient.readContract({ address: slaNoteAddr, abi: QlearSLANoteAbi, functionName: "totalRefunded" }),
+  liveClient.readContract({ address: slaNoteAddr, abi: QlearSLANoteAbi, functionName: "totalLocked" }),
+]);
+if (liveTotalNotes < 4n) {
+  throw new Error(`Expected totalNotes >= 4 on live Chain 44005 QlearSLANote, got ${liveTotalNotes}`);
+}
+if (liveFunded !== liveSettled + liveRefunded + liveLocked) {
+  throw new Error(
+    `Live Chain 44005 escrow conservation mismatch: ${liveFunded} != ${liveSettled} + ${liveRefunded} + ${liveLocked}`,
+  );
+}
+console.log(
+  `  Live QlearSLANote State    : totalNotes=${liveTotalNotes} | funded=${formatTusd8(liveFunded)} == settled=${formatTusd8(liveSettled)} + refunded=${formatTusd8(liveRefunded)} + locked=${formatTusd8(liveLocked)} tUSD8`,
+);
 
 // Probe live bundler.qday.info
 const [entryPoints, rundlerTipHex] = await Promise.all([

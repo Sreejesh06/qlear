@@ -9,6 +9,38 @@ Stablecoin and HTTP `x402` agent payments settle irreversibly upon transfer, lea
 
 ---
 
+## Live Deployed & Blockscout-Verified Contracts (`Chain 44005`)
+
+All **7 / 7 Qlear smart contracts** are deployed live on **QDay Aevum Testnet (`Chain ID 44005`, `deployBlock: 5168304`)** and source-verified (`Pass - Verified`) on QDay Blockscout:
+
+| Contract | Live Chain `44005` Address (Verified `#code`) | Creation Transaction | Role |
+| :--- | :--- | :--- | :--- |
+| **`QlearHybridTreasury`** | [`0x8a01bb316BBd412E83341F97177A2b4d80708e61`](https://explorer-test.qday.info/address/0x8a01bb316BBd412E83341F97177A2b4d80708e61#code) | [`0xb0d49f0d...d8b4cce6`](https://explorer-test.qday.info/tx/0xb0d49f0d56775fc945c0d9f5f217645d045da62a3d91b5dbc9ed467dd8b4cce6) | Scoped agent mandates, non-reverting 3-strike lockout, `29,953`-gas brake, `ML-DSA-65` root seal (`pqcPublicKeyHash: 0x5f1e05af...2901b7`) |
+| **`QlearSLANote`** | [`0x697a58B63C09C671A243cbc49bBb752A495eD4d7`](https://explorer-test.qday.info/address/0x697a58B63C09C671A243cbc49bBb752A495eD4d7#code) | [`0xce43b277...799d84`](https://explorer-test.qday.info/tx/0xce43b277efe295492e0fd0f0ee878e1c8693ca3150153712d7f1d67c22799d84) | `ERC-721` SLA Clearing Notes, deterministic `ERC-6551` escrow vaults, 1-tx `factorNote` / `factorNoteWithAuthorization`, `25 bps` fee |
+| **`QlearERC8004Registry`** | [`0x59fE6a4bCFA7fBCa1F79af0dFd71df470BBa2484`](https://explorer-test.qday.info/address/0x59fE6a4bCFA7fBCa1F79af0dFd71df470BBa2484#code) | [`0x30a444df...c94d519`](https://explorer-test.qday.info/tx/0x30a444df4e0d7aaa785091b18f827810a67460096bce7bee5cc0241f1c94d519) | Confirmation of Payee + Official `ERC-8004` (`0xF45E...36Be`) bridge, Reputation, `validationRequest` / `validationResponse` (`0..100`) |
+| **`QlearERC6551Registry`** | [`0x955c73f386DBB2816855F2fe96042329FCCbbce4`](https://explorer-test.qday.info/address/0x955c73f386DBB2816855F2fe96042329FCCbbce4#code) | [`0x628bb0bd...386f2677`](https://explorer-test.qday.info/tx/0x628bb0bd7c01c116cbc15cd597533f3e76f4fa57e90c6663ff6a9e68386f2677) | Shanghai-safe `CREATE2` registry deploying deterministic 173-byte `ERC-6551` Note Vaults |
+| **`QlearNoteAccount` (Impl)** | [`0x6FC02Ff417181B62ecA6dc14eeBd3d7F5480863d`](https://explorer-test.qday.info/address/0x6FC02Ff417181B62ecA6dc14eeBd3d7F5480863d#code) | [`0x09a23abc...27fef5ac`](https://explorer-test.qday.info/tx/0x09a23abc784309ecb3c41532a0abbf4f96ca52b0e7b25a912fa31d5127fef5ac) | `ERC-6551` Token-Bound Vault implementation (`EscrowLockedAssetProtected` + append-only `HistoryEntry[]` audit trail) |
+| **`EthActMLDSA65Adapter`** | [`0xfdc9B7A3b3D0B24DcfFbbfDdd9c8144Cd946369f`](https://explorer-test.qday.info/address/0xfdc9B7A3b3D0B24DcfFbbfDdd9c8144Cd946369f#code) | [`0xdfc3d821...aaf05ee`](https://explorer-test.qday.info/tx/0xdfc3d821e4fed88f7adb1d902fe24a770acbcbe356e870acd78ce6012aaf05ee) | Crypto-agile `IPQCVerifier` binding live `eth-act/ml-dsa-fv` v3 (`0x3066c6fff86d50FcEC743A6CD9f363e710919919`) |
+| **`QlearTreasuryFactory`** | [`0x09852710873F0Af09dc18323bdb6C6F183230f52`](https://explorer-test.qday.info/address/0x09852710873F0Af09dc18323bdb6C6F183230f52#code) | [`0xf9b47a79...fb23462`](https://explorer-test.qday.info/tx/0xf9b47a79c8989715add948b2ae1ad5b32c13cbd70dc8b59f459696d0dfb23462) | 1-tx factory deploying isolated treasuries for browser sessions and enterprise accounts |
+
+### Live Chain `44005` On-Chain Transaction Ledger
+
+Full 27-transaction + `ERC-4337` bundler audit trail: [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+
+| Proof Milestone | Live Chain `44005` Transaction | Gas Used | Verified On-Chain Outcome |
+| :--- | :--- | ---: | :--- |
+| **Gasless `EIP-3009` Treasury Deposit** | [`0x25345f4b...b535130e`](https://explorer-test.qday.info/tx/0x25345f4b479a4903163ac995aa1f78d10e0bec17b59ac5044f9149a3b535130e) | `155,674` | `1.500000 tUSD8` pulled via order-bound `receiveWithAuthorization` (`0` gas to owner); mandate configured in [`0x3ce2c7a6...f2fb4293`](https://explorer-test.qday.info/tx/0x3ce2c7a6df7c135d25aaff53590d0245089b84b315ce83483ba67e71f2fb4293) |
+| **Act 1: Open `ERC-6551` SLA Note `#1` & Settle (`100/100`)** | [`0xeb5f6928...280e2908`](https://explorer-test.qday.info/tx/0xeb5f6928a623d33004bfb3ca467657d17b0ec2307a6941665ba6861e280e2908) -> [`0xdfb284ed...7fc044e3`](https://explorer-test.qday.info/tx/0xdfb284edf393a70c6ad6ba0367caf381881ecf9067e9a561952bfcf57fc044e3) | `1,153,126` / `562,053` | Locks `0.050000 tUSD8` in Vault [`0xFF44...296c`](https://explorer-test.qday.info/address/0xFF445a7B069b9F1a9386944BB8Bf2BF99138296c), validates `100/100` on `ERC-8004`, settles `0.049875 tUSD8` + `0.000125` (`25 bps`) fee |
+| **1-Tx Gasless Receivable Factoring (Note `#2`)** | [`0x1877c101...e32c7223`](https://explorer-test.qday.info/tx/0x1877c101d6529c8475dde993bd8009e9b62c7986c912e71f38b88080e32c7223) -> [`0x63e074f4...4be1a52d`](https://explorer-test.qday.info/tx/0x63e074f43fa19e9504a81144b71f86bb3d483ac1d446ee4b655c67aa4be1a52d) -> [`0x2ae296e4...cc399595`](https://explorer-test.qday.info/tx/0x2ae296e4112ceaa60148f8cc505e293b88b507c45bf830944297ac23cc399595) | `289,917` (factor) | Factor buys `0.200000 tUSD8` Note `#2` (Vault [`0x742C...c36D`](https://explorer-test.qday.info/address/0x742C406ebe9A0FD67E2d162b83E925CC3b6Cc36D)) for `0.196000 tUSD8` via `factorNoteWithAuthorization`; `98/100` validation settles `0.199500 tUSD8` directly to Factor |
+| **Act 2: Faulty Vendor -> Automatic `tUSD8` Chargeback (Note `#3`)** | [`0x97bff3a2...35b1e4b8`](https://explorer-test.qday.info/tx/0x97bff3a25ee18020bea3cfea345202768eac529c80a721e80e9c2f0935b1e4b8) -> [`0xb1035afa...5f4db450`](https://explorer-test.qday.info/tx/0xb1035afaa7e9d0c36a108a957d67bd27a2c6e2595d8e0800056cdf225f4db450) | `1,067,758` / `441,506` | `12/100` `SCHEMA_MISMATCH` auto-refunds `0.080000 tUSD8` (`0` fee) from Vault [`0x37cA...10b2`](https://explorer-test.qday.info/address/0x37cAf37c5522c17B2913E8F6C57868ee718C10b2) to Treasury & cuts vendor reputation `88 -> 54` |
+| **Active Escrowed `ERC-6551` SLA Note `#4`** | [`0x28096bf8...637ed1de`](https://explorer-test.qday.info/tx/0x28096bf8bfcf1d4db6aeda42ae6c92f364aad039463cf66484f656c2637ed1de) | `1,033,498` | `0.100000 tUSD8` actively held in live `Funded` escrow inside Vault [`0x0434...F748`](https://explorer-test.qday.info/address/0x0434af3E44042472E5472Cd5Ea91e372ED6EF748) |
+| **Act 3a: Prompt-Injection 3-Strike Auto-Lockout** | [`0x89e7a2ae...f0ac0be1`](https://explorer-test.qday.info/tx/0x89e7a2ae07d97a764199d84a8b91bb421d64fcfc29ee608d98c8ca26f0ac0be1), [`0x5a6f0335...03ffb323`](https://explorer-test.qday.info/tx/0x5a6f033594f50c7e7f34384edf86a18f8fd5d6905a73a3a860bb0a8503ffb323), [`0xb29ed09c...714e4a2b`](https://explorer-test.qday.info/tx/0xb29ed09c8937fe277e04836e7b8b0969cd9c628fc6105f17a5d4cee9714e4a2b) | `63k–72k` each | 3 non-reverting strikes (`PayeeNotVerified`, `OverPerTxCap` `4.50 tUSD8`, spoofed wallet) persist on-chain -> `AgentLockedOut` (`0 tUSD8` moved) |
+| **Act 3b: Fast ECDSA Brake + Stolen ECDSA Key Blocked** | [`0x1b2813bc...0b58a725`](https://explorer-test.qday.info/tx/0x1b2813bcca2aa4e8c61fa04322d7ba7e7ed7b35500514ad029991d7a0b58a725) -> [`0xfa3dda31...975dff2f`](https://explorer-test.qday.info/tx/0xfa3dda312de0bab79141c60d3c9dd529e5c31c45fa2be51bb608148a975dff2f) | `29,953` / `294,208` | `triggerBrake()` freezes treasury; stolen owner ECDSA sweep **mines as `status = reverted` (`MissingMLDSA65QuantumSeal`)** |
+| **Act 3c: Real `3,309B` `ML-DSA-65` In-Place Owner Rotation** | [`0xdb1eed14...a25ea40a`](https://explorer-test.qday.info/tx/0xdb1eed1479e7292f0d3581d5924f21cc0557c78f0ac3dab8131fa381a25ea40a) -> [`0x1ef2b7ef...aec78a99`](https://explorer-test.qday.info/tx/0x1ef2b7ef0d81fbe7ffd9c1d3de3acf48ced9b0397f25bc1dfd73eca0aec78a99) | `3,866,361` / `3,848,757` | Live `0x3066...9919` verifies `3,309B` FIPS 204 `ML-DSA-65` signatures (`pqcNonce 0 -> 1 -> 2`), rotating ECDSA owner in place without moving funds |
+| **Live `ERC-4337` Kernel v3.1 `bundler.qday.info` `UserOperation`** | [`0xcaff0cfb...4ad8f7b0`](https://explorer-test.qday.info/tx/0xcaff0cfb6723d96a1169e269b23e4bdebd0a117322129612bfd3fd214ad8f7b0) -> [`0xb399f118...bcd27532`](https://explorer-test.qday.info/tx/0xb399f1189bbed35c994fc283b8323f5d3176606e1de7b556882aae0bbcd27532) | `208,594` (UserOp) | Kernel Account [`0xBE4b...AD2F`](https://explorer-test.qday.info/address/0xBE4b597FA14cE3bA3FdbA1FE307fB922778EAD2F) pre-deployed & bundled via `EntryPoint v0.7` (`userOpHash: 0x3565933f...3bce0d5`) |
+
+---
+
 ## 60-Second Quickstart
 
 Prerequisites: **Node.js 22+**, **pnpm 10+**, and **Foundry** (`forge`, `cast`, `anvil`).
@@ -193,10 +225,10 @@ Add `@qlear/mcp` to `.mcp.json` or Claude Desktop config. Signing keys stay isol
       "env": {
         "QLEAR_CHAIN_ID": "44005",
         "QLEAR_RPC_URL": "https://rpc-test.qday.info",
-        "QLEAR_TREASURY_ADDRESS": "0x...",
-        "QLEAR_SLA_NOTE_ADDRESS": "0x...",
-        "QLEAR_REGISTRY_8004_ADDRESS": "0x...",
-        "QLEAR_AGENT_ADDRESS": "0x..."
+        "QLEAR_TREASURY_ADDRESS": "0x8a01bb316BBd412E83341F97177A2b4d80708e61",
+        "QLEAR_SLA_NOTE_ADDRESS": "0x697a58B63C09C671A243cbc49bBb752A495eD4d7",
+        "QLEAR_REGISTRY_8004_ADDRESS": "0x59fE6a4bCFA7fBCa1F79af0dFd71df470BBa2484",
+        "QLEAR_AGENT_ADDRESS": "0xAe0aFC0A7c97249656E2d724603985B8816900FF"
       }
     }
   }
