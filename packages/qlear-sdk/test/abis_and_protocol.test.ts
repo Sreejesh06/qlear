@@ -5,6 +5,7 @@ import type { Address, Hex } from "viem";
 import { describe, expect, it } from "vitest";
 import {
   AEVUM_CHAIN_ID,
+  AEVUM_QLEAR_DEPLOYMENT,
   buildAgentOrderTypedData,
   computeAgentOrderDigestLocal,
   decodeNoteStatus,
@@ -15,10 +16,35 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 describe("ABI parity with deployments/abis.json and typed protocol helpers", () => {
-  it("matches deployments/abis.json byte-for-byte across all 11 exported contracts", () => {
+  it("matches deployments/abis.json and live Chain 44005 addresses.json byte-for-byte", () => {
     const abisJsonPath = resolve(__dirname, "../../../deployments/abis.json");
     const canonicalAbis = JSON.parse(readFileSync(abisJsonPath, "utf8")) as Record<string, unknown>;
     expect(QlearAbis).toEqual(canonicalAbis);
+
+    const addressesJsonPath = resolve(__dirname, "../../../deployments/addresses.json");
+    const addressesJson = JSON.parse(readFileSync(addressesJsonPath, "utf8")) as {
+      "44005": { deployBlock: number; contracts: Record<string, string> };
+    };
+    expect(AEVUM_QLEAR_DEPLOYMENT.deployBlock).toBe(addressesJson["44005"].deployBlock);
+    expect(AEVUM_QLEAR_DEPLOYMENT.EthActMLDSA65Adapter).toBe(
+      addressesJson["44005"].contracts.EthActMLDSA65Adapter,
+    );
+    expect(AEVUM_QLEAR_DEPLOYMENT.QlearERC6551Registry).toBe(
+      addressesJson["44005"].contracts.QlearERC6551Registry,
+    );
+    expect(AEVUM_QLEAR_DEPLOYMENT.QlearNoteAccountImpl).toBe(
+      addressesJson["44005"].contracts.QlearNoteAccountImpl,
+    );
+    expect(AEVUM_QLEAR_DEPLOYMENT.QlearERC8004Registry).toBe(
+      addressesJson["44005"].contracts.QlearERC8004Registry,
+    );
+    expect(AEVUM_QLEAR_DEPLOYMENT.QlearSLANote).toBe(addressesJson["44005"].contracts.QlearSLANote);
+    expect(AEVUM_QLEAR_DEPLOYMENT.QlearHybridTreasury).toBe(
+      addressesJson["44005"].contracts.QlearHybridTreasury,
+    );
+    expect(AEVUM_QLEAR_DEPLOYMENT.QlearTreasuryFactory).toBe(
+      addressesJson["44005"].contracts.QlearTreasuryFactory,
+    );
   });
 
   it("maps PolicyViolation and NoteStatus enum codes to exact contract labels", () => {

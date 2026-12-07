@@ -1,4 +1,5 @@
 export * from "./chain.js";
+export { AEVUM_QLEAR_DEPLOYMENT, type AevumQlearDeployment } from "./chain.js";
 export * from "./tusd8.js";
 export * from "./pqc.js";
 export * from "./slaVerifier.js";

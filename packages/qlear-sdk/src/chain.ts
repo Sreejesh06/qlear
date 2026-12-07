@@ -52,6 +52,49 @@ export const AEVUM_OFFICIAL_ADDRESSES = {
   multicall3: "0xcA11bde05977b3631167028862bE2a173976CA11",
 } as const satisfies Record<string, Address>;
 
+export interface AevumQlearDeployment {
+  readonly chainId: typeof AEVUM_CHAIN_ID;
+  readonly deployBlock: 5168304;
+  readonly EthActMLDSA65Adapter: Address;
+  readonly QlearERC6551Registry: Address;
+  readonly QlearNoteAccountImpl: Address;
+  readonly QlearERC8004Registry: Address;
+  readonly QlearSLANote: Address;
+  readonly QlearHybridTreasury: Address;
+  readonly QlearTreasuryFactory: Address;
+  readonly contracts: {
+    readonly EthActMLDSA65Adapter: Address;
+    readonly QlearERC6551Registry: Address;
+    readonly QlearNoteAccountImpl: Address;
+    readonly QlearERC8004Registry: Address;
+    readonly QlearSLANote: Address;
+    readonly QlearHybridTreasury: Address;
+    readonly QlearTreasuryFactory: Address;
+  };
+}
+
+/** Blockscout-verified Qlear protocol deployment on live QDay Aevum Testnet (Chain 44005). */
+export const AEVUM_QLEAR_DEPLOYMENT: AevumQlearDeployment = {
+  chainId: AEVUM_CHAIN_ID,
+  deployBlock: 5168304,
+  EthActMLDSA65Adapter: "0xfdc9B7A3b3D0B24DcfFbbfDdd9c8144Cd946369f",
+  QlearERC6551Registry: "0x955c73f386DBB2816855F2fe96042329FCCbbce4",
+  QlearNoteAccountImpl: "0x6FC02Ff417181B62ecA6dc14eeBd3d7F5480863d",
+  QlearERC8004Registry: "0x59fE6a4bCFA7fBCa1F79af0dFd71df470BBa2484",
+  QlearSLANote: "0x697a58B63C09C671A243cbc49bBb752A495eD4d7",
+  QlearHybridTreasury: "0x8a01bb316BBd412E83341F97177A2b4d80708e61",
+  QlearTreasuryFactory: "0x09852710873F0Af09dc18323bdb6C6F183230f52",
+  contracts: {
+    EthActMLDSA65Adapter: "0xfdc9B7A3b3D0B24DcfFbbfDdd9c8144Cd946369f",
+    QlearERC6551Registry: "0x955c73f386DBB2816855F2fe96042329FCCbbce4",
+    QlearNoteAccountImpl: "0x6FC02Ff417181B62ecA6dc14eeBd3d7F5480863d",
+    QlearERC8004Registry: "0x59fE6a4bCFA7fBCa1F79af0dFd71df470BBa2484",
+    QlearSLANote: "0x697a58B63C09C671A243cbc49bBb752A495eD4d7",
+    QlearHybridTreasury: "0x8a01bb316BBd412E83341F97177A2b4d80708e61",
+    QlearTreasuryFactory: "0x09852710873F0Af09dc18323bdb6C6F183230f52",
+  },
+};
+
 /**
  * QDay Aevum Testnet chain definition.
  * Notes for callers:
