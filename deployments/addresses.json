@@ -5,19 +5,20 @@
     "rpcUrl": "https://rpc-test.qday.info",
     "explorerUrl": "https://explorer-test.qday.info",
     "bundlerUrl": "https://bundler.qday.info",
+    "deployBlock": 5168304,
     "contracts": {
       "tUSD8": "0x456569838f1d43009A91ebA4263147Afd7233483",
       "ethActMLDSA65Verifier": "0x3066c6fff86d50FcEC743A6CD9f363e710919919",
       "officialERC8004Identity": "0xF45E7f39Caba1d2055f613970575a7e7069636Be",
       "entryPointV07": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
       "kernelFactoryV31": "0xaac5D4240AF87249B3f71BC8E4A2cae074A3E419",
-      "EthActMLDSA65Adapter": null,
-      "QlearERC6551Registry": null,
-      "QlearNoteAccountImpl": null,
-      "QlearERC8004Registry": null,
-      "QlearSLANote": null,
-      "QlearHybridTreasury": null,
-      "QlearTreasuryFactory": null
+      "EthActMLDSA65Adapter": "0xfdc9B7A3b3D0B24DcfFbbfDdd9c8144Cd946369f",
+      "QlearERC6551Registry": "0x955c73f386DBB2816855F2fe96042329FCCbbce4",
+      "QlearNoteAccountImpl": "0x6FC02Ff417181B62ecA6dc14eeBd3d7F5480863d",
+      "QlearERC8004Registry": "0x59fE6a4bCFA7fBCa1F79af0dFd71df470BBa2484",
+      "QlearSLANote": "0x697a58B63C09C671A243cbc49bBb752A495eD4d7",
+      "QlearHybridTreasury": "0x8a01bb316BBd412E83341F97177A2b4d80708e61",
+      "QlearTreasuryFactory": "0x09852710873F0Af09dc18323bdb6C6F183230f52"
     }
   },
   "440050": {
