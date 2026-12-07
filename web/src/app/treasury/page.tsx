@@ -1,11 +1,24 @@
 "use client";
 
-import { authorizationWindow, receiveWithAuthorizationTypes, tusd8Domain } from "@qlear/sdk/tusd8";
+import {
+  authorizationWindow,
+  receiveWithAuthorizationTypes,
+  tusd8Domain,
+} from "@qlear/sdk/tusd8";
 import { useCallback, useEffect, useState } from "react";
 import { isAddress, keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { ExternalLinkIcon, LockIcon, RefreshIcon, ShieldIcon } from "@/components/Icons";
+import {
+  ExternalLinkIcon,
+  LockIcon,
+  RefreshIcon,
+  ShieldIcon,
+} from "@/components/Icons";
 import { StatusPill } from "@/components/StatusPill";
+import { AnnotatedText } from "@/components/ui/annotated-text";
+import { CinderLatchButton } from "@/components/ui/cinder-latch-button";
+import { InsetButton } from "@/components/ui/inset-button";
+import { SlideToConfirmButton } from "@/components/ui/slide-to-confirm-button";
 import {
   explorerTxUrl,
   formatTusd8,
@@ -60,11 +73,8 @@ interface TreasuryStateSnapshot {
 
 export default function HybridTreasuryPage() {
   const { net, deployments, relayStatus } = useNetwork();
-  const {
-    bundle,
-    recordSessionTreasury,
-    signDigestWithQuantumSeal,
-  } = useSessionKeys();
+  const { bundle, recordSessionTreasury, signDigestWithQuantumSeal } =
+    useSessionKeys();
 
   const [snap, setSnap] = useState<TreasuryStateSnapshot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -84,7 +94,9 @@ export default function HybridTreasuryPage() {
 
   // Live checkOrder() preflight inputs
   const [preflightHandle, setPreflightHandle] = useState("alpha-data.qday");
-  const [preflightWallet, setPreflightWallet] = useState<string>(DEFAULT_ALPHA_VENDOR_WALLET);
+  const [preflightWallet, setPreflightWallet] = useState<string>(
+    DEFAULT_ALPHA_VENDOR_WALLET,
+  );
   const [preflightAmount, setPreflightAmount] = useState("0.05");
   const [preflightResult, setPreflightResult] = useState<{
     allowed: boolean;
@@ -94,7 +106,8 @@ export default function HybridTreasuryPage() {
     remainingDailyBudget: bigint;
   } | null>(null);
 
-  // Quantum rotation target input
+  // Sovereignty plane inputs
+  const [ceilingStr, setCeilingStr] = useState("15.00");
   const [rotationTarget, setRotationTarget] = useState("");
 
   useEffect(() => {
@@ -104,7 +117,9 @@ export default function HybridTreasuryPage() {
   }, [bundle, rotationTarget]);
 
   const activeTreasuryAddr =
-    bundle?.sessionTreasuryByChain[String(net.chain.id)] ?? deployments.treasury ?? null;
+    bundle?.sessionTreasuryByChain[String(net.chain.id)] ??
+    deployments.treasury ??
+    null;
 
   const loadTreasuryState = useCallback(async () => {
     if (!activeTreasuryAddr) {
@@ -212,7 +227,6 @@ export default function HybridTreasuryPage() {
         };
       }
 
-      // Sync alpha vendor wallet from on-chain registry if available
       if (deployments.erc8004Registry) {
         const [prof] = await client
           .readContract({
@@ -290,7 +304,9 @@ export default function HybridTreasuryPage() {
         error?: string;
       };
       if (!res.ok || !json.sessionTreasury || !json.hash) {
-        throw new Error(json.error ?? "Failed to deploy isolated session treasury.");
+        throw new Error(
+          json.error ?? "Failed to deploy isolated session treasury.",
+        );
       }
       recordSessionTreasury(net.chain.id, json.sessionTreasury);
       setFeedback({
@@ -312,7 +328,8 @@ export default function HybridTreasuryPage() {
     setBusy("deposit");
     try {
       const amountRaw = parseTusd8(depositAmountStr);
-      if (amountRaw <= 0n) throw new Error("Deposit amount must be > 0 tUSD8.");
+      if (amountRaw <= 0n)
+        throw new Error("Deposit amount must be > 0 tUSD8.");
 
       const ownerKey = resolveActiveOwnerPrivateKey();
       const ownerAcct = privateKeyToAccount(ownerKey);
@@ -394,8 +411,15 @@ export default function HybridTreasuryPage() {
       const maxPerTx = parseTusd8(maxPerTxStr);
       const dailyCap = parseTusd8(dailyCapStr);
       const minScore = Number(minScoreStr);
-      if (maxPerTx <= 0n || dailyCap < maxPerTx || minScore < 0 || minScore > 100) {
-        throw new Error("Check mandate bounds: 0 < maxPerTx <= dailyCap and minScore 0..100.");
+      if (
+        maxPerTx <= 0n ||
+        dailyCap < maxPerTx ||
+        minScore < 0 ||
+        minScore > 100
+      ) {
+        throw new Error(
+          "Check mandate bounds: 0 < maxPerTx <= dailyCap and minScore 0..100.",
+        );
       }
       const ownerKey = resolveActiveOwnerPrivateKey();
       const ownerAcct = privateKeyToAccount(ownerKey);
@@ -417,7 +441,14 @@ export default function HybridTreasuryPage() {
       const data = encodeFunctionData({
         abi: qlearHybridTreasuryAbi,
         functionName: "configureMandate",
-        args: [bundle.agentSession.address, maxPerTx, dailyCap, validUntil, minScore, 3],
+        args: [
+          bundle.agentSession.address,
+          maxPerTx,
+          dailyCap,
+          validUntil,
+          minScore,
+          3,
+        ],
       });
       const signedTx = await signBrowserSessionLegacyTx({
         chainId: net.chain.id,
@@ -459,7 +490,9 @@ export default function HybridTreasuryPage() {
     setBusy("preflight");
     try {
       if (!isAddress(preflightWallet.trim())) {
-        throw new Error("Enter a valid 0x payee wallet address for preflight.");
+        throw new Error(
+          "Enter a valid 0x payee wallet address for preflight.",
+        );
       }
       const amountRaw = parseTusd8(preflightAmount);
       const client = createBrowserPublicClient(net.chain.id);
@@ -503,7 +536,7 @@ export default function HybridTreasuryPage() {
   }
 
   async function handleTriggerFastBrake() {
-    if (!bundle || !snap) return;
+    if (!bundle || !snap || snap.frozen) return;
     setFeedback(null);
     setBusy("brake");
     try {
@@ -541,14 +574,20 @@ export default function HybridTreasuryPage() {
           signedTx,
         }),
       });
-      const json = (await res.json()) as { hash?: Hex; gasUsed?: string; error?: string };
+      const json = (await res.json()) as {
+        hash?: Hex;
+        gasUsed?: string;
+        error?: string;
+      };
       if (!res.ok || !json.hash) {
-        throw new Error(json.error ?? "Failed to trigger ECDSA emergency brake.");
+        throw new Error(
+          json.error ?? "Failed to trigger ECDSA emergency brake.",
+        );
       }
 
       setFeedback({
         kind: "good",
-        text: `ECDSA Emergency Brake triggered (${json.gasUsed ? `${Number(json.gasUsed).toLocaleString("en-US")} gas` : "~50k gas"}). All outgoing agent payments are frozen until an ML-DSA-65 Quantum-Sealed unfreeze.`,
+        text: `ECDSA Emergency Brake triggered (${json.gasUsed ? `${Number(json.gasUsed).toLocaleString("en-US")} gas` : "29,953 gas"}). All outgoing agent payments are frozen until an ML-DSA-65 Quantum-Sealed unfreeze.`,
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -598,7 +637,11 @@ export default function HybridTreasuryPage() {
           pqcSignature,
         }),
       });
-      const json = (await res.json()) as { hash?: Hex; gasUsed?: string; error?: string };
+      const json = (await res.json()) as {
+        hash?: Hex;
+        gasUsed?: string;
+        error?: string;
+      };
       if (!res.ok || !json.hash) {
         throw new Error(json.error ?? "Quantum-sealed unfreeze failed.");
       }
@@ -606,6 +649,70 @@ export default function HybridTreasuryPage() {
       setFeedback({
         kind: "good",
         text: `Verified 3,309-byte ML-DSA-65 Quantum Seal on-chain (${Number(json.gasUsed ?? 0).toLocaleString("en-US")} gas): Treasury unfrozen.`,
+        txHash: json.hash,
+      });
+      await loadTreasuryState();
+    } catch (err) {
+      setFeedback({ kind: "bad", text: explainError(err) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleQuantumUpdateCeiling() {
+    if (!bundle || !snap) return;
+    setFeedback(null);
+    setBusy("ceiling");
+    try {
+      const newCeiling = parseTusd8(ceilingStr);
+      if (newCeiling <= 0n) {
+        throw new Error("Daily ceiling must be greater than 0 tUSD8.");
+      }
+      const client = createBrowserPublicClient(net.chain.id);
+      const ownerAcct = privateKeyToAccount(resolveActiveOwnerPrivateKey());
+      const deadline = BigInt(Math.floor(Date.now() / 1000) + 900);
+      const digest = await client.readContract({
+        address: snap.address,
+        abi: qlearHybridTreasuryAbi,
+        functionName: "computeUpdateCeilingDigest",
+        args: [newCeiling, snap.pqcNonce, deadline],
+      });
+      const ownerSig = await ownerAcct.signTypedData(
+        buildQuantumSealTypedData({
+          chainId: net.chain.id,
+          treasury: snap.address,
+          pqcNonce: snap.pqcNonce,
+          deadline,
+          spec: { kind: "update_ceiling", newCeiling },
+        }),
+      );
+      const pqcSignature = signDigestWithQuantumSeal(digest);
+
+      const res = await fetch("/api/relay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "quantum_sealed_governance",
+          operation: "update_ceiling",
+          chainId: net.chain.id,
+          treasury: snap.address,
+          newCeiling: newCeiling.toString(),
+          deadline: deadline.toString(),
+          ownerSig,
+          pqcPublicKey: bundle.pqc.publicKeyHex,
+          pqcSignature,
+        }),
+      });
+      const json = (await res.json()) as { hash?: Hex; error?: string };
+      if (!res.ok || !json.hash) {
+        throw new Error(
+          json.error ?? "Quantum-sealed daily ceiling update failed.",
+        );
+      }
+
+      setFeedback({
+        kind: "good",
+        text: `Updated daily treasury ceiling to ${formatTusd8(newCeiling)} tUSD8 under ML-DSA-65 Quantum Seal.`,
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -641,7 +748,11 @@ export default function HybridTreasuryPage() {
           treasury: snap.address,
           pqcNonce: snap.pqcNonce,
           deadline,
-          spec: { kind: "rotate_owner", newOwner: nextOwner, newBrakeKey: nextOwner },
+          spec: {
+            kind: "rotate_owner",
+            newOwner: nextOwner,
+            newBrakeKey: nextOwner,
+          },
         }),
       );
       const pqcSignature = signDigestWithQuantumSeal(digest);
@@ -740,99 +851,142 @@ export default function HybridTreasuryPage() {
 
   const sessionBoundToBrowserPqc =
     Boolean(snap && bundle) &&
-    snap!.pqcPublicKeyHash.toLowerCase() === bundle!.pqc.publicKeyHash.toLowerCase();
+    snap!.pqcPublicKeyHash.toLowerCase() ===
+      bundle!.pqc.publicKeyHash.toLowerCase();
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 flex flex-col gap-6">
-      <section className="ledger-card p-5 sm:p-6">
+    <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+      {/* Header & Telemetry Strip */}
+      <section className="console-chassis relative overflow-hidden p-5 md:p-6">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
+        />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="text-xs font-semibold uppercase tracking-wider text-teal-800">
+            <div className="mono text-[11px] font-semibold tracking-wider text-[#f2af29] uppercase">
               QDay Level-2 Hybrid Post-Quantum Control Plane
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
-              Hybrid Post-Quantum Treasury &amp; Agent Mandates
+            <h1 className="mt-1 font-display text-3xl leading-tight font-normal text-[#e0e0ce] md:text-4xl">
+              <AnnotatedText variant="underline" color="text-[#f2af29]">
+                Hybrid Post-Quantum Treasury
+              </AnnotatedText>{" "}
+              &amp; Agent Mandates
             </h1>
-            <p className="mt-1.5 text-sm text-slate-600">
-              Fast edge transactions (<code className="mono">EIP-3009</code> deposits, scoped agent mandates, and the ~50k-gas{" "}
-              <code className="mono">triggerBrake()</code> freeze) run at standard EVM speed, while unfreezing, raising ceilings, clearing 3-strike lockouts, and rotating compromised ECDSA keys require a 3,309-byte{" "}
-              <code className="mono">NIST FIPS 204 ML-DSA-65</code> signature.
+            <p className="mt-2 text-sm text-[#e0e0ce]/76">
+              Fast edge transactions (
+              <code className="mono text-[#f2af29]">EIP-3009</code> deposits,
+              scoped agent mandates, and the 29,953-gas{" "}
+              <code className="mono text-[#e0e0ce]">triggerBrake()</code>{" "}
+              freeze) run at standard EVM speed, while unfreezing, updating
+              daily ceilings, clearing 3-strike lockouts, and rotating
+              compromised ECDSA keys require a 3,309-byte{" "}
+              <code className="mono text-[#f2af29]">
+                NIST FIPS 204 ML-DSA-65
+              </code>{" "}
+              signature.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {relayStatus.enabled && !sessionBoundToBrowserPqc && (
-              <button
-                type="button"
+              <CinderLatchButton
                 disabled={Boolean(busy)}
                 onClick={() => void handleProvisionIsolatedTreasury()}
-                className="btn-primary text-xs"
               >
-                <ShieldIcon size={14} />
+                <ShieldIcon size={15} className="text-[#f2af29]" />
                 <span>
                   {busy === "provision"
                     ? "Deploying Session Treasury..."
                     : "Deploy Session Treasury (Bound to Browser ML-DSA-65)"}
                 </span>
-              </button>
+              </CinderLatchButton>
             )}
-            <button
-              type="button"
+            <InsetButton
+              variant="obsidian"
+              size="md"
               onClick={() => void loadTreasuryState()}
-              className="btn-secondary text-xs"
             >
               <RefreshIcon size={13} />
               <span>Refresh State</span>
-            </button>
+            </InsetButton>
           </div>
         </div>
 
         {snap ? (
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 border-t border-slate-200 pt-5">
-            <div className="ledger-panel p-3">
-              <div className="text-xs text-slate-500">Treasury Reserve (6 dec)</div>
-              <div className="mt-1 mono text-base font-bold text-slate-950 tabular-nums">
+          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[#e0e0ce]/14 pt-5 md:grid-cols-4">
+            <div className="relative overflow-hidden rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-3.5">
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
+              />
+              <div className="text-xs text-[#e0e0ce]/60">
+                Treasury Reserve (6 dec)
+              </div>
+              <div className="mono mt-1 text-base font-bold text-[#e0e0ce] tabular-nums">
                 {formatTusd8(snap.balanceRaw)} tUSD8
               </div>
-              <div className="mt-0.5 mono text-[11px] text-slate-500">
+              <div className="mono mt-0.5 text-[11px] text-[#e0e0ce]/55">
                 {shortHex(snap.address, 8, 6)}
               </div>
             </div>
 
-            <div className="ledger-panel p-3">
-              <div className="text-xs text-slate-500">Control Plane Status</div>
+            <div className="relative overflow-hidden rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-3.5">
+              <div
+                aria-hidden="true"
+                className={`absolute inset-x-0 top-0 h-[2px] ${
+                  snap.frozen ? "bg-[#ad343e]" : "bg-[#f2af29]"
+                }`}
+              />
+              <div className="text-xs text-[#e0e0ce]/60">
+                Control Plane Status
+              </div>
               <div className="mt-1">
                 <StatusPill
-                  status={snap.frozen ? "Treasury Frozen" : "Quantum Seal Active"}
+                  status={
+                    snap.frozen ? "Treasury Frozen" : "Quantum Seal Active"
+                  }
                 />
               </div>
-              <div className="mt-1 mono text-[11px] text-slate-500 tabular-nums">
+              <div className="mono mt-1 text-[11px] text-[#f2af29] tabular-nums">
                 PQC Nonce: #{snap.pqcNonce.toString()}
               </div>
             </div>
 
-            <div className="ledger-panel p-3">
-              <div className="text-xs text-slate-500">Active ECDSA Owner</div>
-              <div className="mt-1 mono text-sm font-bold text-slate-950 tabular-nums">
+            <div className="relative overflow-hidden rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-3.5">
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[2px] bg-[#e0e0ce]/45"
+              />
+              <div className="text-xs text-[#e0e0ce]/60">
+                Active ECDSA Owner
+              </div>
+              <div className="mono mt-1 text-sm font-bold text-[#e0e0ce] tabular-nums">
                 {shortHex(snap.owner, 8, 6)}
               </div>
-              <div className="mt-0.5 mono text-[11px] text-slate-500">
+              <div className="mono mt-0.5 text-[11px] text-[#e0e0ce]/55">
                 Brake: {shortHex(snap.brakeKey, 6, 4)}
               </div>
             </div>
 
-            <div className="ledger-panel p-3">
-              <div className="text-xs text-slate-500">Chargebacks Credited</div>
-              <div className="mt-1 mono text-base font-bold text-emerald-800 tabular-nums">
+            <div className="relative overflow-hidden rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-3.5">
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
+              />
+              <div className="text-xs text-[#e0e0ce]/60">
+                Chargebacks Credited
+              </div>
+              <div className="mono mt-1 text-base font-bold text-[#f2af29] tabular-nums">
                 {formatTusd8(snap.totalChargebacks)} tUSD8
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-500">
+              <div className="mt-0.5 text-[11px] text-[#e0e0ce]/55 tabular-nums">
                 Daily Ceiling: {formatTusd8(snap.dailyCeiling, 0)} tUSD8
               </div>
             </div>
           </div>
         ) : (
-          <div className="mt-4 rounded-lg border border-dashed border-slate-300 p-5 text-center text-xs text-slate-600">
+          <div className="mt-4 rounded-lg border border-dashed border-[#e0e0ce]/25 bg-[#000000] p-5 text-center text-xs text-[#e0e0ce]/70">
             {relayStatus.enabled
               ? "Click 'Deploy Session Treasury' above to instantiate an isolated QlearHybridTreasury bound to your browser's ML-DSA-65 public key."
               : `No deployed QlearHybridTreasury detected on ${net.label}. Start 'make fork && make deploy-fork' or switch networks.`}
@@ -843,10 +997,10 @@ export default function HybridTreasuryPage() {
       {feedback && (
         <div
           role={feedback.kind === "bad" ? "alert" : "status"}
-          className={`rounded-lg border p-4 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2 ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-xs md:text-sm ${
             feedback.kind === "good"
-              ? "border-emerald-300 bg-emerald-50 text-emerald-950"
-              : "border-red-300 bg-red-50 text-red-950"
+              ? "border-[#f2af29] bg-[#141414] text-[#e0e0ce]"
+              : "border-[#ad343e] bg-[#ad343e] text-[#e0e0ce]"
           }`}
         >
           <span>{feedback.text}</span>
@@ -857,7 +1011,7 @@ export default function HybridTreasuryPage() {
                   href={explorerTxUrl(feedback.txHash, net.chain.id)!}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 underline"
+                  className="inline-flex items-center gap-1 text-[#f2af29] underline"
                 >
                   {shortHex(feedback.txHash, 8, 6)}
                   <ExternalLinkIcon size={11} />
@@ -870,49 +1024,70 @@ export default function HybridTreasuryPage() {
         </div>
       )}
 
+      {/* Two-Plane Industrial Control Console */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Left Column: Gasless EIP-3009 Funding + Agent Mandate Configuration */}
-        <div className="flex flex-col gap-6">
-          <section className="ledger-card p-5 flex flex-col gap-3.5">
+        {/* Left Column: Classical Edge Plane */}
+        <div className="flex flex-col gap-5">
+          <div className="flex items-center justify-between px-1">
+            <span className="mono text-xs font-bold tracking-wider text-[#e0e0ce] uppercase">
+              Plane I · Classical Edge Operations (ECDSA / EIP-3009)
+            </span>
+            <span className="mono text-[11px] text-[#e0e0ce]/65">
+              Low-latency execution
+            </span>
+          </div>
+
+          <section className="console-chassis flex flex-col gap-3.5 p-5">
             <div>
-              <h2 className="text-base font-bold text-slate-950">
+              <h2 className="font-display text-2xl font-normal text-[#e0e0ce]">
                 1. Gasless EIP-3009 Treasury Deposit
               </h2>
-              <p className="text-xs text-slate-600">
-                Signs <code className="mono">ReceiveWithAuthorization</code> bound to{" "}
-                <code className="mono">authorizationNonce(depositId)</code> to prevent front-running.
+              <p className="mt-0.5 text-xs text-[#e0e0ce]/72">
+                Signs{" "}
+                <code className="mono text-[#f2af29]">
+                  ReceiveWithAuthorization
+                </code>{" "}
+                bound to{" "}
+                <code className="mono text-[#e0e0ce]">
+                  authorizationNonce(depositId)
+                </code>{" "}
+                to prevent front-running.
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="flex flex-col gap-2.5 md:flex-row">
               <input
                 type="text"
                 value={depositAmountStr}
                 onChange={(e) => setDepositAmountStr(e.target.value)}
                 aria-label="Deposit amount in tUSD8"
-                className="input-ledger mono tabular-nums sm:max-w-44"
+                className="input-ledger mono tabular-nums md:max-w-44"
               />
-              <button
-                type="button"
+              <InsetButton
+                variant="gold"
+                size="md"
                 disabled={!snap || !relayStatus.enabled || Boolean(busy)}
                 onClick={() => void handleGaslessDeposit()}
-                className="btn-primary flex-1 text-xs"
+                className="flex-1"
               >
                 {busy === "deposit"
                   ? "Submitting EIP-3009 Deposit..."
                   : `Sign & Deposit ${depositAmountStr} tUSD8 (0 Gas)`}
-              </button>
+              </InsetButton>
             </div>
           </section>
 
-          <section className="ledger-card p-5 flex flex-col gap-3.5">
+          <section className="console-chassis flex flex-col gap-3.5 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-slate-950">
+                <h2 className="font-display text-2xl font-normal text-[#e0e0ce]">
                   2. Scoped Agent Session Mandate
                 </h2>
-                <p className="text-xs text-slate-600">
-                  Agent: <span className="mono">{shortHex(bundle?.agentSession.address, 8, 6)}</span>
+                <p className="text-xs text-[#e0e0ce]/72">
+                  Agent:{" "}
+                  <span className="mono text-[#f2af29]">
+                    {shortHex(bundle?.agentSession.address, 8, 6)}
+                  </span>
                 </p>
               </div>
               {snap?.mandate && (
@@ -929,7 +1104,7 @@ export default function HybridTreasuryPage() {
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 text-xs">
-              <label className="font-medium text-slate-700">
+              <label className="font-medium text-[#e0e0ce]/80">
                 Max / Tx (tUSD8)
                 <input
                   type="text"
@@ -938,7 +1113,7 @@ export default function HybridTreasuryPage() {
                   className="input-ledger mono mt-1 tabular-nums"
                 />
               </label>
-              <label className="font-medium text-slate-700">
+              <label className="font-medium text-[#e0e0ce]/80">
                 Daily Cap (tUSD8)
                 <input
                   type="text"
@@ -947,7 +1122,7 @@ export default function HybridTreasuryPage() {
                   className="input-ledger mono mt-1 tabular-nums"
                 />
               </label>
-              <label className="font-medium text-slate-700">
+              <label className="font-medium text-[#e0e0ce]/80">
                 Min CoP Score
                 <input
                   type="text"
@@ -958,8 +1133,9 @@ export default function HybridTreasuryPage() {
               </label>
             </div>
 
-            <button
-              type="button"
+            <InsetButton
+              variant="obsidian"
+              size="md"
               disabled={
                 !snap ||
                 !relayStatus.enabled ||
@@ -967,66 +1143,71 @@ export default function HybridTreasuryPage() {
                 Boolean(snap.mandate?.lockedOut)
               }
               onClick={() => void handleConfigureMandate()}
-              className="btn-secondary w-full text-xs"
+              className="w-full"
             >
               {snap?.mandate?.lockedOut
                 ? "Locked Out (3/3 Strikes) — Reset via ML-DSA-65 Quantum Seal"
                 : busy === "mandate"
                   ? "Updating Mandate..."
                   : "Configure Scoped Agent Mandate"}
-            </button>
+            </InsetButton>
           </section>
 
           {/* Live checkOrder() On-Chain Preflight Tester */}
-          <section className="ledger-card p-5 flex flex-col gap-3.5">
+          <section className="console-chassis flex flex-col gap-3.5 p-5">
             <div>
-              <h2 className="text-base font-bold text-slate-950">
-                3. Live <code className="mono">checkOrder()</code> On-Chain Preflight
+              <h2 className="font-display text-2xl font-normal text-[#e0e0ce]">
+                3. Live <code className="mono text-lg">checkOrder()</code>{" "}
+                On-Chain Preflight
               </h2>
-              <p className="text-xs text-slate-600">
-                Executes a zero-gas <code className="mono">eth_call</code> against{" "}
-                <code className="mono">QlearHybridTreasury.checkOrder</code> to test Confirmation of Payee &amp; spend caps.
+              <p className="mt-0.5 text-xs text-[#e0e0ce]/72">
+                Executes a zero-gas <code className="mono">eth_call</code>{" "}
+                against{" "}
+                <code className="mono text-[#f2af29]">
+                  QlearHybridTreasury.checkOrder
+                </code>{" "}
+                to test Confirmation of Payee &amp; spend caps.
               </p>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
+              <InsetButton
+                variant="obsidian"
+                size="sm"
                 onClick={() => {
                   setPreflightHandle("alpha-data.qday");
                   setPreflightWallet(DEFAULT_ALPHA_VENDOR_WALLET);
                   setPreflightAmount("0.05");
                 }}
-                className="btn-secondary min-h-7 px-2.5 py-1 text-[11px]"
               >
                 Preset: Valid (0.05 tUSD8)
-              </button>
-              <button
-                type="button"
+              </InsetButton>
+              <InsetButton
+                variant="obsidian"
+                size="sm"
                 onClick={() => {
                   setPreflightHandle("alpha-data.qday");
                   setPreflightWallet(DEFAULT_ALPHA_VENDOR_WALLET);
                   setPreflightAmount("0.90");
                 }}
-                className="btn-secondary min-h-7 px-2.5 py-1 text-[11px]"
               >
-                Preset: Over Per-Tx Cap (0.90 tUSD8)
-              </button>
-              <button
-                type="button"
+                Preset: Over Per-Tx Cap (0.90)
+              </InsetButton>
+              <InsetButton
+                variant="obsidian"
+                size="sm"
                 onClick={() => {
                   setPreflightHandle("rogue-drain.unverified");
                   setPreflightWallet(ROGUE_INJECTION_WALLET);
                   setPreflightAmount("4.50");
                 }}
-                className="btn-secondary min-h-7 px-2.5 py-1 text-[11px]"
               >
-                Preset: Unverified Payee (0xdEAD...bEEF)
-              </button>
+                Preset: Unverified (0xdEAD...bEEF)
+              </InsetButton>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs">
-              <label className="font-medium text-slate-700">
+            <div className="grid grid-cols-1 gap-2.5 text-xs md:grid-cols-2">
+              <label className="font-medium text-[#e0e0ce]/80">
                 ERC-8004 Payee Handle
                 <input
                   type="text"
@@ -1035,7 +1216,7 @@ export default function HybridTreasuryPage() {
                   className="input-ledger mono mt-1"
                 />
               </label>
-              <label className="font-medium text-slate-700">
+              <label className="font-medium text-[#e0e0ce]/80">
                 Amount (tUSD8, 6 dec)
                 <input
                   type="text"
@@ -1046,7 +1227,7 @@ export default function HybridTreasuryPage() {
               </label>
             </div>
 
-            <label className="text-xs font-medium text-slate-700">
+            <label className="text-xs font-medium text-[#e0e0ce]/80">
               Vendor Wallet Address
               <input
                 type="text"
@@ -1056,99 +1237,171 @@ export default function HybridTreasuryPage() {
               />
             </label>
 
-            <button
-              type="button"
+            <InsetButton
+              variant="obsidian"
+              size="md"
               disabled={!snap || Boolean(busy)}
               onClick={() => void handleCheckOrderPreflight()}
-              className="btn-secondary w-full text-xs"
+              className="w-full"
             >
               {busy === "preflight"
                 ? "Querying checkOrder() on RPC..."
                 : "Run checkOrder() Preflight via eth_call"}
-            </button>
+            </InsetButton>
 
             {preflightResult && (
               <div
                 role="status"
-                className={`rounded-md border p-3 text-xs ${
+                className={`rounded-lg border p-3.5 text-xs ${
                   preflightResult.allowed
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-950"
-                    : "border-amber-300 bg-amber-50 text-amber-950"
+                    ? "border-[#f2af29] bg-[#000000] text-[#e0e0ce]"
+                    : "border-[#ad343e] bg-[#ad343e] text-[#e0e0ce]"
                 }`}
               >
                 <div className="font-bold">
                   Preflight Verdict:{" "}
-                  {preflightResult.allowed ? "ALLOWED" : `BLOCKED — ${preflightResult.reasonLabel}`}
+                  <span
+                    className={
+                      preflightResult.allowed
+                        ? "text-[#f2af29]"
+                        : "text-[#e0e0ce]"
+                    }
+                  >
+                    {preflightResult.allowed
+                      ? "ALLOWED"
+                      : `BLOCKED — ${preflightResult.reasonLabel}`}
+                  </span>
                 </div>
-                <div className="mt-1 mono text-[11px] tabular-nums">
-                  Current Strikes: {preflightResult.currentStrikes}/3 · Remaining Daily Budget:{" "}
+                <div className="mono mt-1 text-[11px] tabular-nums">
+                  Current Strikes: {preflightResult.currentStrikes}/3 ·
+                  Remaining Daily Budget:{" "}
                   {formatTusd8(preflightResult.remainingDailyBudget)} tUSD8
                 </div>
               </div>
             )}
           </section>
-        </div>
 
-        {/* Right Column: ECDSA Fast-Freeze Brake & NIST FIPS 204 ML-DSA-65 Quantum Control Plane */}
-        <div className="flex flex-col gap-6">
-          <section className="ledger-card p-5 flex flex-col gap-3.5">
+          {/* Fast ECDSA Emergency Brake (29,953 gas) */}
+          <section className="console-chassis relative flex flex-col gap-3.5 overflow-hidden p-5">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-[2px] bg-[#ad343e]"
+            />
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-950">
-                4. Fast ECDSA Emergency Brake (~50k gas)
+              <h2 className="font-display text-2xl font-normal text-[#e0e0ce]">
+                4. Fast ECDSA Emergency Brake (29,953 gas)
               </h2>
               {snap?.frozen && <StatusPill status="Treasury Frozen" />}
             </div>
-            <p className="text-xs text-slate-600">
-              <code className="mono">brakeKey</code> can freeze outgoing payments immediately without burning 3.7M lattice verification gas, and holds zero spending or unfreezing authority.
+            <p className="text-xs text-[#e0e0ce]/74">
+              <code className="mono text-[#f2af29]">brakeKey</code> freezes
+              outgoing payments immediately in 29,953 gas without burning 3.7M
+              lattice verification gas, and holds zero spending or unfreezing
+              authority.
             </p>
-            <button
-              type="button"
-              disabled={!snap || snap.frozen || !relayStatus.enabled || Boolean(busy)}
+
+            <SlideToConfirmButton
+              confirmed={Boolean(snap?.frozen)}
+              disabled={
+                !snap || snap.frozen || !relayStatus.enabled || Boolean(busy)
+              }
+              label={
+                busy === "brake"
+                  ? "Broadcasting triggerBrake()..."
+                  : "Slide to engage 29,953-gas Emergency Brake"
+              }
+              confirmedLabel="Treasury Frozen — Requires ML-DSA-65 Seal"
+              onConfirm={() => void handleTriggerFastBrake()}
+            />
+
+            <InsetButton
+              variant="crimson"
+              size="sm"
+              disabled={
+                !snap || snap.frozen || !relayStatus.enabled || Boolean(busy)
+              }
               onClick={() => void handleTriggerFastBrake()}
-              className="btn-danger w-full text-xs"
+              className="w-full"
             >
-              <LockIcon size={14} />
+              <LockIcon size={13} />
               <span>
                 {snap?.frozen
                   ? "Treasury Already Frozen"
                   : busy === "brake"
                     ? "Triggering Emergency Brake..."
-                    : "Trigger ECDSA Fast-Freeze Brake (triggerBrake)"}
+                    : "Engage Emergency Brake (triggerBrake)"}
               </span>
-            </button>
+            </InsetButton>
           </section>
+        </div>
 
-          <section className="ledger-card p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
+        {/* Right Column: NIST FIPS 204 ML-DSA-65 Sovereignty Plane */}
+        <div className="flex flex-col gap-5">
+          <div className="flex items-center justify-between px-1">
+            <span className="mono text-xs font-bold tracking-wider text-[#f2af29] uppercase">
+              Plane II · ML-DSA-65 Root Sovereignty (FIPS 204)
+            </span>
+            <span className="mono text-[11px] text-[#e0e0ce]/65">
+              3,309-byte lattice seal
+            </span>
+          </div>
+
+          <section className="relative flex flex-col gap-4 overflow-hidden rounded-xl border border-[#f2af29]/42 bg-[#000000] p-5 text-[#e0e0ce] shadow-[0_18px_36px_rgba(0,0,0,0.45)] md:p-6">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
+            />
+
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#e0e0ce]/16 pb-4">
               <div>
-                <h2 className="text-base font-bold text-slate-950">
+                <h2 className="font-display text-2xl font-normal text-[#e0e0ce]">
                   5. ML-DSA-65 Quantum-Sealed Governance
                 </h2>
-                <p className="text-xs text-slate-600">
+                <p className="mt-0.5 text-xs text-[#e0e0ce]/72">
                   Requires ECDSA owner authorization PLUS a valid 3,309-byte{" "}
-                  <code className="mono">ML-DSA-65</code> signature matching{" "}
-                  <code className="mono">pqcPublicKeyHash</code>.
+                  <code className="mono text-[#f2af29]">ML-DSA-65</code>{" "}
+                  signature matching{" "}
+                  <code className="mono text-[#e0e0ce]">pqcPublicKeyHash</code>.
                 </p>
               </div>
               <StatusPill status="Quantum Seal Active" />
             </div>
 
             {!sessionBoundToBrowserPqc && snap && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-                Currently inspecting the genesis treasury ({shortHex(snap.address, 6, 4)}). Click{" "}
-                <strong>Deploy Session Treasury</strong> at the top to bind a treasury directly to your browser&apos;s generated 1,952-byte ML-DSA-65 keypair.
+              <div className="rounded-lg border border-[#f2af29]/55 bg-[#141414] p-3.5 text-xs text-[#e0e0ce]">
+                Inspecting the genesis treasury (
+                <span className="mono text-[#f2af29]">
+                  {shortHex(snap.address, 6, 4)}
+                </span>
+                ). Click{" "}
+                <strong className="text-[#f2af29]">
+                  Deploy Session Treasury
+                </strong>{" "}
+                at the top to bind a treasury directly to your browser&apos;s
+                generated 1,952-byte ML-DSA-65 keypair for live interactive
+                governance signing.
               </div>
             )}
 
-            <div className="ledger-panel p-3.5 flex flex-col gap-2.5">
-              <div className="text-xs font-bold text-slate-900">
-                Unfreeze Treasury (unfreezeWithQuantumSeal)
+            {/* Unfreeze */}
+            <div className="rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-bold text-[#e0e0ce]">
+                  Unfreeze Treasury
+                </div>
+                <code className="mono text-[11px] text-[#f2af29]">
+                  unfreezeWithQuantumSeal
+                </code>
               </div>
-              <p className="text-xs text-slate-600">
-                Signs <code className="mono">computeUnfreezeDigest(pqcNonce, deadline)</code> with your 4,032-byte ML-DSA-65 secret key in-browser and verifies on-chain.
+              <p className="text-xs text-[#e0e0ce]/70">
+                Signs{" "}
+                <code className="mono text-[#e0e0ce]">
+                  computeUnfreezeDigest(pqcNonce, deadline)
+                </code>{" "}
+                with your 4,032-byte ML-DSA-65 secret key in-browser and
+                verifies on-chain.
               </p>
-              <button
-                type="button"
+              <CinderLatchButton
                 disabled={
                   !snap ||
                   !snap.frozen ||
@@ -1157,23 +1410,106 @@ export default function HybridTreasuryPage() {
                   Boolean(busy)
                 }
                 onClick={() => void handleQuantumUnfreeze()}
-                className="btn-primary w-full text-xs"
+                className="w-full"
               >
                 {busy === "unfreeze"
                   ? "Verifying 3,309B ML-DSA-65 Seal On-Chain..."
                   : "Sign ML-DSA-65 Seal & Unfreeze Treasury"}
-              </button>
+              </CinderLatchButton>
             </div>
 
-            <div className="ledger-panel p-3.5 flex flex-col gap-2.5">
-              <div className="text-xs font-bold text-slate-900">
-                In-Place ECDSA Owner Rotation (rotateOwnerWithQuantumSeal)
+            {/* Reset Strikes */}
+            <div className="rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-bold text-[#e0e0ce]">
+                  Clear Agent 3-Strike Lockout
+                </div>
+                <code className="mono text-[11px] text-[#f2af29]">
+                  resetAgentStrikesWithQuantumSeal
+                </code>
               </div>
-              <p className="text-xs text-slate-600">
-                Replaces a compromised or expiring ECDSA <code className="mono">owner</code> and{" "}
-                <code className="mono">brakeKey</code> in-place without migrating treasury balances (QDay Phase 4 PQC lifecycle).
+              <p className="text-xs text-[#e0e0ce]/70">
+                A compromised ECDSA <code className="mono">owner</code> key
+                alone cannot re-arm a locked-out agent; clearing strikes
+                requires an ML-DSA-65 lattice proof.
               </p>
-              <label className="text-xs font-medium text-slate-700">
+              <InsetButton
+                variant="gold"
+                size="md"
+                disabled={
+                  !snap ||
+                  !sessionBoundToBrowserPqc ||
+                  !relayStatus.enabled ||
+                  Boolean(busy)
+                }
+                onClick={() => void handleResetStrikesWithQuantumSeal()}
+                className="w-full"
+              >
+                {busy === "reset-strikes"
+                  ? "Verifying ML-DSA-65 Strike Reset..."
+                  : "Reset Agent Strikes with ML-DSA-65 Seal"}
+              </InsetButton>
+            </div>
+
+            {/* Daily Ceiling Update */}
+            <div className="rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-bold text-[#e0e0ce]">
+                  Update Daily Treasury Ceiling
+                </div>
+                <code className="mono text-[11px] text-[#f2af29]">
+                  updateTreasuryCeilingWithQuantumSeal
+                </code>
+              </div>
+              <p className="text-xs text-[#e0e0ce]/70">
+                Raising or tightening the global daily{" "}
+                <code className="mono">tUSD8</code> outflow cap requires hybrid
+                ECDSA + ML-DSA-65 authorization.
+              </p>
+              <div className="flex flex-col gap-2 md:flex-row">
+                <input
+                  type="text"
+                  value={ceilingStr}
+                  onChange={(e) => setCeilingStr(e.target.value)}
+                  aria-label="New daily ceiling in tUSD8"
+                  className="input-ledger mono tabular-nums md:max-w-36"
+                />
+                <InsetButton
+                  variant="obsidian"
+                  size="md"
+                  disabled={
+                    !snap ||
+                    !sessionBoundToBrowserPqc ||
+                    !relayStatus.enabled ||
+                    Boolean(busy)
+                  }
+                  onClick={() => void handleQuantumUpdateCeiling()}
+                  className="flex-1"
+                >
+                  {busy === "ceiling"
+                    ? "Verifying ML-DSA-65 Ceiling Seal..."
+                    : `Set Ceiling to ${ceilingStr} tUSD8`}
+                </InsetButton>
+              </div>
+            </div>
+
+            {/* In-Place Owner Rotation */}
+            <div className="rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-bold text-[#e0e0ce]">
+                  In-Place ECDSA Owner Rotation
+                </div>
+                <code className="mono text-[11px] text-[#f2af29]">
+                  rotateOwnerWithQuantumSeal
+                </code>
+              </div>
+              <p className="text-xs text-[#e0e0ce]/70">
+                Replaces a compromised or expiring ECDSA{" "}
+                <code className="mono">owner</code> and{" "}
+                <code className="mono">brakeKey</code> in-place without
+                migrating treasury reserves (QDay Phase 4 PQC lifecycle).
+              </p>
+              <label className="text-xs font-medium text-[#e0e0ce]/80">
                 New ECDSA Owner Address
                 <input
                   type="text"
@@ -1182,8 +1518,7 @@ export default function HybridTreasuryPage() {
                   className="input-ledger mono mt-1 tabular-nums"
                 />
               </label>
-              <button
-                type="button"
+              <CinderLatchButton
                 disabled={
                   !snap ||
                   !sessionBoundToBrowserPqc ||
@@ -1191,36 +1526,12 @@ export default function HybridTreasuryPage() {
                   Boolean(busy)
                 }
                 onClick={() => void handleQuantumRotateOwner()}
-                className="btn-secondary w-full text-xs"
+                className="w-full"
               >
                 {busy === "rotate"
                   ? "Verifying ML-DSA-65 Key Rotation On-Chain..."
                   : "Sign Hybrid ECDSA + ML-DSA-65 & Rotate Owner"}
-              </button>
-            </div>
-
-            <div className="ledger-panel p-3.5 flex flex-col gap-2.5">
-              <div className="text-xs font-bold text-slate-900">
-                Clear Agent 3-Strike Lockout (resetAgentStrikesWithQuantumSeal)
-              </div>
-              <p className="text-xs text-slate-600">
-                A compromised ECDSA <code className="mono">owner</code> key alone cannot re-arm a locked-out agent; clearing strikes requires an ML-DSA-65 signature.
-              </p>
-              <button
-                type="button"
-                disabled={
-                  !snap ||
-                  !sessionBoundToBrowserPqc ||
-                  !relayStatus.enabled ||
-                  Boolean(busy)
-                }
-                onClick={() => void handleResetStrikesWithQuantumSeal()}
-                className="btn-secondary w-full text-xs"
-              >
-                {busy === "reset-strikes"
-                  ? "Verifying ML-DSA-65 Strike Reset..."
-                  : "Reset Agent Strikes with ML-DSA-65 Seal"}
-              </button>
+              </CinderLatchButton>
             </div>
           </section>
         </div>

@@ -15,9 +15,12 @@
     "@noble/post-quantum": "^0.5.2",
     "@qlear/sdk": "workspace:*",
     "@tanstack/react-query": "5.90.2",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.88.0",
     "next": "16.5.1",
     "react": "19.2.0",
     "react-dom": "19.2.0",
+    "tailwind-merge": "^3.7.3",
     "viem": "2.57.12",
     "wagmi": "2.19.5"
   },

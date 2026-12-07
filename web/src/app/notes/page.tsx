@@ -1,6 +1,10 @@
 "use client";
 
-import { authorizationWindow, receiveWithAuthorizationTypes, tusd8Domain } from "@qlear/sdk/tusd8";
+import {
+  authorizationWindow,
+  receiveWithAuthorizationTypes,
+  tusd8Domain,
+} from "@qlear/sdk/tusd8";
 import { useCallback, useEffect, useState } from "react";
 import { keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -8,6 +12,15 @@ import { useAccount, useConfig } from "wagmi";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { ExternalLinkIcon, RefreshIcon } from "@/components/Icons";
 import { StatusPill, type SemanticStatus } from "@/components/StatusPill";
+import { AnnotatedText } from "@/components/ui/annotated-text";
+import { CinderLatchButton } from "@/components/ui/cinder-latch-button";
+import { CopyButton } from "@/components/ui/copy-button";
+import {
+  InkStampDocumentCard,
+  type InkStampTone,
+} from "@/components/ui/ink-stamp-document-card";
+import { InsetButton } from "@/components/ui/inset-button";
+import { ThermalReceiptCard } from "@/components/ui/thermal-receipt-card";
 import {
   AEVUM_CHAIN_ID,
   aevumRpcUrl,
@@ -79,7 +92,6 @@ async function classifyFinalityStage(
   verifiedBatch: number | null,
 ): Promise<SemanticStatus> {
   if (resolvedAt === 0n) return "Sequenced";
-  // Check live batch number on Aevum RPC
   try {
     const res = await fetch(aevumRpcUrl, {
       method: "POST",
@@ -93,10 +105,18 @@ async function classifyFinalityStage(
     });
     const json = (await res.json()) as { result?: string };
     const headBatch = json.result ? Number(BigInt(json.result)) : null;
-    if (verifiedBatch !== null && headBatch !== null && verifiedBatch >= headBatch - 2) {
+    if (
+      verifiedBatch !== null &&
+      headBatch !== null &&
+      verifiedBatch >= headBatch - 2
+    ) {
       return "Abelian ZK-Verified";
     }
-    if (virtualBatch !== null && verifiedBatch !== null && virtualBatch >= verifiedBatch) {
+    if (
+      virtualBatch !== null &&
+      verifiedBatch !== null &&
+      virtualBatch >= verifiedBatch
+    ) {
       return "Virtual Batch";
     }
   } catch {
@@ -106,10 +126,29 @@ async function classifyFinalityStage(
   return "Sequenced";
 }
 
+function stampForNote(note: HydratedNote): {
+  label: string;
+  tone: InkStampTone;
+} {
+  if (note.status === 3) return { label: "CHARGEBACK", tone: "crimson" };
+  if (note.factored && note.status === 1)
+    return { label: "FACTORED", tone: "settled" };
+  if (note.status === 2)
+    return {
+      label: note.factored ? "FACTORED · SETTLED" : "SETTLED",
+      tone: "settled",
+    };
+  return { label: "ESCROWED", tone: "escrowed" };
+}
+
 export default function SLANotesAndFactoringPage() {
   const { net, deployments, relayStatus, telemetry } = useNetwork();
   const { bundle, recordSessionTreasury } = useSessionKeys();
-  const { address: walletAddr, isConnected, chainId: walletChainId } = useAccount();
+  const {
+    address: walletAddr,
+    isConnected,
+    chainId: walletChainId,
+  } = useAccount();
   const wagmiConfig = useConfig();
 
   const [notes, setNotes] = useState<HydratedNote[]>([]);
@@ -257,17 +296,23 @@ export default function SLANotesAndFactoringPage() {
 
       let activeTreasury = bundle.sessionTreasuryByChain[String(net.chain.id)];
       if (activeTreasury) {
-        const code = await client.getCode({ address: activeTreasury }).catch(() => undefined);
-        const owner = code && code !== "0x"
-          ? await client
-              .readContract({
-                address: activeTreasury,
-                abi: qlearHybridTreasuryAbi,
-                functionName: "owner",
-              })
-              .catch(() => null)
-          : null;
-        if (!owner || owner.toLowerCase() !== bundle.cfoOwner.address.toLowerCase()) {
+        const code = await client
+          .getCode({ address: activeTreasury })
+          .catch(() => undefined);
+        const owner =
+          code && code !== "0x"
+            ? await client
+                .readContract({
+                  address: activeTreasury,
+                  abi: qlearHybridTreasuryAbi,
+                  functionName: "owner",
+                })
+                .catch(() => null)
+            : null;
+        if (
+          !owner ||
+          owner.toLowerCase() !== bundle.cfoOwner.address.toLowerCase()
+        ) {
           activeTreasury = undefined as unknown as Address;
         }
       }
@@ -288,7 +333,9 @@ export default function SLANotesAndFactoringPage() {
           error?: string;
         };
         if (!prov.ok || !provJson.sessionTreasury) {
-          throw new Error(provJson.error ?? "Failed to provision session treasury.");
+          throw new Error(
+            provJson.error ?? "Failed to provision session treasury.",
+          );
         }
         activeTreasury = provJson.sessionTreasury;
         recordSessionTreasury(net.chain.id, activeTreasury);
@@ -300,7 +347,7 @@ export default function SLANotesAndFactoringPage() {
         functionName: "balanceOf",
         args: [activeTreasury],
       });
-      if (bal < 300_000n) {
+      if (bal < 200_000n) {
         if (net.chain.id === 440050) {
           await fetch("/api/relay", {
             method: "POST",
@@ -313,6 +360,7 @@ export default function SLANotesAndFactoringPage() {
             }),
           });
         }
+        const fundVal = net.chain.id === 440050 ? 1_000_000n : 200_000n;
         const depId = keccak256(toBytes(`qlear:notes-fund:${Date.now()}`));
         const nonce = await client.readContract({
           address: activeTreasury,
@@ -328,7 +376,7 @@ export default function SLANotesAndFactoringPage() {
           message: {
             from: bundle.cfoOwner.address,
             to: activeTreasury,
-            value: 1_000_000n,
+            value: fundVal,
             validAfter,
             validBefore,
             nonce,
@@ -343,7 +391,7 @@ export default function SLANotesAndFactoringPage() {
             treasury: activeTreasury,
             depositId: depId,
             from: bundle.cfoOwner.address,
-            amount: "1000000",
+            amount: fundVal.toString(),
             validAfter: validAfter.toString(),
             validBefore: validBefore.toString(),
             signature: sig,
@@ -351,7 +399,9 @@ export default function SLANotesAndFactoringPage() {
         });
         const depJson = (await depRes.json()) as { hash?: Hex; error?: string };
         if (!depRes.ok || !depJson.hash) {
-          throw new Error(depJson.error ?? "Failed to deposit tUSD8 into treasury.");
+          throw new Error(
+            depJson.error ?? "Failed to deposit tUSD8 into treasury.",
+          );
         }
       }
 
@@ -366,7 +416,14 @@ export default function SLANotesAndFactoringPage() {
         const txData = encodeFunctionData({
           abi: qlearHybridTreasuryAbi,
           functionName: "configureMandate",
-          args: [bundle.agentSession.address, 500_000n, 2_000_000n, validUntil, 80, 3],
+          args: [
+            bundle.agentSession.address,
+            500_000n,
+            2_000_000n,
+            validUntil,
+            80,
+            3,
+          ],
         });
         const signedTx = await signBrowserSessionLegacyTx({
           chainId: net.chain.id,
@@ -415,8 +472,9 @@ export default function SLANotesAndFactoringPage() {
 
       const nowSec = BigInt(Math.floor(Date.now() / 1000));
       const orderId = keccak256(toBytes(`qlear:b2b-invoice:${Date.now()}`));
-      const amount = 200_000n; // 0.20 tUSD8 (6 decimals)
-      const validator = (relayStatus.relayerAddress ?? bundle.cfoOwner.address) as Address;
+      const amount = 200_000n;
+      const validator = (relayStatus.relayerAddress ??
+        bundle.cfoOwner.address) as Address;
       const slaDeadline = nowSec + 7200n;
       const sigDeadline = nowSec + 600n;
 
@@ -498,7 +556,6 @@ export default function SLANotesAndFactoringPage() {
         );
       }
 
-      // If connected browser wallet owns the Note directly on target chain, call factorNote directly
       if (
         isConnected &&
         walletAddr &&
@@ -514,7 +571,10 @@ export default function SLANotesAndFactoringPage() {
           args: [note.noteId, bundle.cfoOwner.address, priceRaw],
           chainId: net.chain.id,
         });
-        await waitForTransactionReceipt(wagmiConfig, { hash, chainId: net.chain.id });
+        await waitForTransactionReceipt(wagmiConfig, {
+          hash,
+          chainId: net.chain.id,
+        });
         setActionMessage({
           kind: "good",
           text: `Factored SLA Note #${note.noteId.toString()} for ${formatTusd8(priceRaw, 3)} tUSD8.`,
@@ -524,7 +584,6 @@ export default function SLANotesAndFactoringPage() {
         return;
       }
 
-      // 1-Click Institutional Factor Desk execution via EIP-3009 factorNoteWithAuthorization
       const res = await fetch("/api/relay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -562,13 +621,16 @@ export default function SLANotesAndFactoringPage() {
     setActionMessage(null);
     setBusyAction("settle");
     try {
-      const delivRes = await fetch(`/api/x402/market-intel?chainId=${net.chain.id}`, {
-        headers: {
-          "X-Payment-Note": note.noteId.toString(),
-          "X-Payment-Chain": String(net.chain.id),
+      const delivRes = await fetch(
+        `/api/x402/market-intel?chainId=${net.chain.id}`,
+        {
+          headers: {
+            "X-Payment-Note": note.noteId.toString(),
+            "X-Payment-Chain": String(net.chain.id),
+          },
+          cache: "no-store",
         },
-        cache: "no-store",
-      });
+      );
       const delivText = await delivRes.text();
 
       const valRes = await fetch("/api/relay", {
@@ -591,7 +653,9 @@ export default function SLANotesAndFactoringPage() {
         error?: string;
       };
       if (!valRes.ok || !valJson.hash) {
-        throw new Error(valJson.error ?? "ERC-8004 validation settlement failed.");
+        throw new Error(
+          valJson.error ?? "ERC-8004 validation settlement failed.",
+        );
       }
 
       setActionMessage({
@@ -614,47 +678,70 @@ export default function SLANotesAndFactoringPage() {
     return "Sequenced";
   }
 
+  const feeForSelected = selectedNote
+    ? selectedNote.status === 2
+      ? (selectedNote.amount * 25n) / 10_000n
+      : 0n
+    : 0n;
+  const netForSelected = selectedNote
+    ? selectedNote.status === 2
+      ? selectedNote.amount - feeForSelected
+      : selectedNote.amount
+    : 0n;
+
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 flex flex-col gap-6">
-      <section className="ledger-card p-5 sm:p-6">
+    <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+      {/* Header Chassis */}
+      <section className="console-chassis relative overflow-hidden p-5 md:p-6">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
+        />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="text-xs font-semibold uppercase tracking-wider text-blue-700">
+            <div className="mono text-[11px] font-semibold tracking-wider text-[#f2af29] uppercase">
               ERC-721 + ERC-6551 Programmable Receivables
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
-              SLA Clearing Notes &amp; Receivable Factoring Desk
+            <h1 className="mt-1 font-display text-3xl leading-tight font-normal text-[#e0e0ce] md:text-4xl">
+              <AnnotatedText variant="underline" color="text-[#f2af29]">
+                SLA Clearing Notes
+              </AnnotatedText>{" "}
+              &amp; Receivable Factoring Desk
             </h1>
-            <p className="mt-1.5 text-sm text-slate-600">
-              Every invoice or <code className="mono">x402</code> agent order mints an{" "}
-              <code className="mono">ERC-721</code> SLA Note owning a deterministic{" "}
-              <code className="mono">ERC-6551</code> Token-Bound Vault. Vendors waiting on delivery validation can factor funded Notes for immediate working capital; upon passing{" "}
-              <code className="mono">ERC-8004</code> validation, principal settles to <code className="mono">ownerOf(noteId)</code>.
+            <p className="mt-2 text-sm text-[#e0e0ce]/76">
+              Every invoice or <code className="mono text-[#f2af29]">x402</code>{" "}
+              agent order mints an{" "}
+              <code className="mono text-[#e0e0ce]">ERC-721</code> SLA Note
+              owning a deterministic{" "}
+              <code className="mono text-[#e0e0ce]">ERC-6551</code> Token-Bound
+              Vault. Vendors waiting on delivery validation can factor funded
+              Notes for immediate working capital; upon passing{" "}
+              <code className="mono text-[#e0e0ce]">ERC-8004</code> validation,
+              principal settles to{" "}
+              <code className="mono text-[#f2af29]">ownerOf(noteId)</code>.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {relayStatus.enabled && (
-              <button
-                type="button"
+              <CinderLatchButton
                 disabled={Boolean(busyAction)}
                 onClick={() => void handleMintReceivableNote()}
-                className="btn-primary text-xs"
               >
                 {busyAction === "mint"
                   ? "Minting Funded Note..."
                   : "+ Open 0.20 tUSD8 SLA Note"}
-              </button>
+              </CinderLatchButton>
             )}
-            <button
-              type="button"
+            <InsetButton
+              variant="obsidian"
+              size="md"
               disabled={loading}
               onClick={() => void loadNotes()}
-              className="btn-secondary text-xs"
             >
               <RefreshIcon size={13} />
               <span>{loading ? "Refreshing..." : "Refresh Ledger"}</span>
-            </button>
+            </InsetButton>
           </div>
         </div>
       </section>
@@ -662,10 +749,10 @@ export default function SLANotesAndFactoringPage() {
       {actionMessage && (
         <div
           role={actionMessage.kind === "bad" ? "alert" : "status"}
-          className={`rounded-lg border p-4 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3 ${
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-xs md:text-sm ${
             actionMessage.kind === "good"
-              ? "border-emerald-300 bg-emerald-50 text-emerald-950"
-              : "border-red-300 bg-red-50 text-red-950"
+              ? "border-[#f2af29] bg-[#141414] text-[#e0e0ce]"
+              : "border-[#ad343e] bg-[#ad343e] text-[#e0e0ce]"
           }`}
         >
           <span>{actionMessage.text}</span>
@@ -676,7 +763,7 @@ export default function SLANotesAndFactoringPage() {
                   href={explorerTxUrl(actionMessage.txHash, net.chain.id)!}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 underline"
+                  className="inline-flex items-center gap-1 text-[#f2af29] underline"
                 >
                   {shortHex(actionMessage.txHash, 8, 6)}
                   <ExternalLinkIcon size={11} />
@@ -689,14 +776,74 @@ export default function SLANotesAndFactoringPage() {
         </div>
       )}
 
-      {/* Notes Table + Selected Note Inspector */}
+      {/* Archival Bone-Parchment ERC-6551 Certificate Gallery */}
+      {notes.length > 0 && (
+        <section aria-label="Minted ERC-6551 SLA Note Certificates">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h2 className="mono text-xs font-semibold tracking-wider text-[#e0e0ce] uppercase">
+              Archival ERC-6551 Note Certificates (Select to Inspect)
+            </h2>
+            <span className="mono text-xs text-[#f2af29] tabular-nums">
+              {notes.length} Minted on {net.shortLabel}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {notes.slice(0, 4).map((note) => {
+              const stamp = stampForNote(note);
+              const isSelected = selectedNote?.noteId === note.noteId;
+              return (
+                <InkStampDocumentCard
+                  key={note.noteId.toString()}
+                  role="button"
+                  tabIndex={0}
+                  selected={isSelected}
+                  onClick={() => setSelectedNoteId(note.noteId)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedNoteId(note.noteId);
+                    }
+                  }}
+                  className="cursor-pointer"
+                  reference={`ERC-6551 · NOTE #${note.noteId.toString()}`}
+                  title={note.payeeHandle}
+                  subtitle={`Vault ${shortHex(note.vault, 6, 4)}`}
+                  amountLabel={`${formatTusd8(note.amount)} tUSD8`}
+                  rows={[
+                    {
+                      label: "Vault Locked",
+                      value: `${formatTusd8(note.vaultBalance)} tUSD8`,
+                    },
+                    {
+                      label: "Holder",
+                      value: shortHex(note.currentOwner, 6, 4),
+                    },
+                    {
+                      label: "ERC-8004",
+                      value:
+                        note.status === 1
+                          ? `>= ${note.minValidationScore}/100`
+                          : `${note.finalScore}/100`,
+                    },
+                  ]}
+                  status={note.finalityStage}
+                  stampLabel={stamp.label}
+                  stampTone={stamp.tone}
+                />
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Notes Table + Selected Note Voucher & Factoring Desk */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="ledger-card lg:col-span-7 overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-3.5 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-950">
+        <section className="console-chassis overflow-hidden lg:col-span-7">
+          <div className="flex items-center justify-between border-b border-[#e0e0ce]/16 bg-[#000000] px-5 py-3.5">
+            <h2 className="font-display text-xl font-normal text-[#e0e0ce]">
               Minted SLA Clearing Notes ({notes.length})
             </h2>
-            <span className="mono text-xs text-slate-500 tabular-nums">
+            <span className="mono text-xs text-[#f2af29] tabular-nums">
               {deployments.slaNote
                 ? shortHex(deployments.slaNote, 8, 6)
                 : "QlearSLANote not deployed"}
@@ -704,7 +851,7 @@ export default function SLANotesAndFactoringPage() {
           </div>
 
           {notes.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">
+            <div className="p-8 text-center text-sm text-[#e0e0ce]/65">
               {deployments.slaNote
                 ? "No SLA Notes minted yet on this network. Click '+ Open 0.20 tUSD8 SLA Note' above or run the 3-Act Theatre on Overview."
                 : `QlearSLANote is not deployed on ${net.label}. Run 'make fork && make deploy-fork' or switch networks.`}
@@ -713,7 +860,7 @@ export default function SLANotesAndFactoringPage() {
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                  <tr className="border-b border-[#e0e0ce]/16 bg-[#000000] text-[11px] font-semibold tracking-wider text-[#e0e0ce]/65 uppercase">
                     <th className="px-2.5 py-2.5">Note</th>
                     <th className="px-2.5 py-2.5">Payee</th>
                     <th className="px-2.5 py-2.5 text-right">tUSD8</th>
@@ -728,34 +875,48 @@ export default function SLANotesAndFactoringPage() {
                       <tr
                         key={n.noteId.toString()}
                         onClick={() => setSelectedNoteId(n.noteId)}
-                        className={`cursor-pointer border-b border-slate-100 transition-colors ${
-                          selected ? "bg-blue-50/70" : "hover:bg-slate-50"
+                        className={`cursor-pointer border-b border-[#e0e0ce]/10 transition-colors ${
+                          selected
+                            ? "bg-[#1f1f1f]"
+                            : "hover:bg-[#1f1f1f]/60"
                         }`}
                       >
-                        <td className="px-2.5 py-3 mono font-bold text-slate-950 tabular-nums whitespace-nowrap">
-                          #{n.noteId.toString()}
+                        <td className="mono px-2.5 py-3 font-bold whitespace-nowrap text-[#e0e0ce] tabular-nums">
+                          <span
+                            className={
+                              selected ? "text-[#f2af29]" : "text-[#e0e0ce]"
+                            }
+                          >
+                            #{n.noteId.toString()}
+                          </span>
                           {n.factored && (
-                            <span className="ml-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                            <span className="ml-1.5 rounded bg-[#f2af29] px-1.5 py-0.5 text-[10px] font-bold text-[#000000]">
                               Factored
                             </span>
                           )}
                         </td>
-                        <td className="px-2.5 py-3 mono text-slate-800 whitespace-nowrap">
+                        <td className="mono px-2.5 py-3 whitespace-nowrap text-[#e0e0ce]/85">
                           {n.payeeHandle}
                         </td>
-                        <td className="px-2.5 py-3 text-right mono font-semibold text-slate-950 tabular-nums whitespace-nowrap">
+                        <td className="mono px-2.5 py-3 text-right font-semibold whitespace-nowrap text-[#e0e0ce] tabular-nums">
                           {formatTusd8(n.amount)}
                         </td>
                         <td className="px-2.5 py-3 whitespace-nowrap">
                           <StatusPill status={statusPillForNote(n.status)} />
                         </td>
-                        <td className="px-2.5 py-3 text-right mono tabular-nums text-slate-700 whitespace-nowrap">
-                          <div>
+                        <td className="mono px-2.5 py-3 text-right whitespace-nowrap text-[#e0e0ce] tabular-nums">
+                          <div
+                            className={
+                              n.status === 3
+                                ? "font-bold text-[#f2af29]"
+                                : "font-semibold"
+                            }
+                          >
                             {n.status === 1
                               ? `>= ${n.minValidationScore}/100`
                               : `${n.finalScore}/100`}
                           </div>
-                          <div className="text-[10px] text-slate-500">
+                          <div className="text-[10px] text-[#e0e0ce]/55">
                             {n.finalityStage}
                           </div>
                         </td>
@@ -768,188 +929,233 @@ export default function SLANotesAndFactoringPage() {
           )}
         </section>
 
-        {/* Right Column: Deterministic ERC-6551 Vault & Receivable Factoring Desk */}
-        <section className="ledger-card lg:col-span-5 p-5 flex flex-col gap-4">
+        {/* Right Column: Perforated Clearing Receipt + 1-Click Factoring Console + Vault History */}
+        <section className="flex flex-col gap-5 lg:col-span-5">
           {selectedNote ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    SLA Clearing Note #{selectedNote.noteId.toString()}
-                  </div>
-                  <div className="mt-0.5 mono text-lg font-bold text-slate-950 tabular-nums">
-                    {formatTusd8(selectedNote.amount)} tUSD8
-                  </div>
-                </div>
-                <StatusPill status={statusPillForNote(selectedNote.status)} />
-              </div>
-
-              <dl className="grid grid-cols-1 gap-2 text-xs">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">ERC-6551 Token-Bound Vault</dt>
-                  <dd className="mono font-semibold text-slate-900 tabular-nums">
+              <ThermalReceiptCard
+                storeName={`SLA CLEARING NOTE #${selectedNote.noteId.toString()}`}
+                storeAddress={`Payee: ${selectedNote.payeeHandle} (${shortHex(selectedNote.initialVendor, 6, 4)})`}
+                orderId={`VAULT ${shortHex(selectedNote.vault, 6, 4)}`}
+                date={selectedNote.finalityStage.toUpperCase()}
+                stampBadge={stampForNote(selectedNote).label}
+                stampTone={
+                  selectedNote.status === 3
+                    ? "crimson"
+                    : selectedNote.status === 2 || selectedNote.factored
+                      ? "settled"
+                      : "neutral"
+                }
+                items={[
+                  {
+                    name: "Live Vault Balance",
+                    price: `${formatTusd8(selectedNote.vaultBalance)} tUSD8`,
+                  },
+                  {
+                    name: "Current Holder (ownerOf)",
+                    price: shortHex(selectedNote.currentOwner, 8, 5),
+                  },
+                  {
+                    name: "Refund Treasury",
+                    price: shortHex(selectedNote.refundRecipient, 8, 5),
+                  },
+                  {
+                    name: "ERC-8004 Request",
+                    price: shortHex(selectedNote.requestHash, 8, 5),
+                  },
+                  ...(selectedNote.factored
+                    ? [
+                        {
+                          name: "Factor Paid",
+                          price: `${formatTusd8(selectedNote.factorPurchasePrice, 3)} tUSD8`,
+                        },
+                      ]
+                    : []),
+                ]}
+                subtotalLabel="Note Face Principal"
+                subtotal={`${formatTusd8(selectedNote.amount, 6)} tUSD8`}
+                taxLabel={
+                  selectedNote.status === 2
+                    ? "Clearing Fee (25 bps)"
+                    : "Clearing Fee (0 on Refund)"
+                }
+                tax={`${formatTusd8(feeForSelected, 6)} tUSD8`}
+                totalLabel={
+                  selectedNote.status === 3
+                    ? "REFUNDED TO TREASURY"
+                    : selectedNote.status === 2
+                      ? "NET SETTLED PAYOUT"
+                      : "ESCROWED IN VAULT"
+                }
+                total={`${formatTusd8(netForSelected, 6)} tUSD8`}
+                footer={
+                  <div className="flex flex-wrap items-center gap-2 font-sans">
                     {explorerAddressUrl(selectedNote.vault, AEVUM_CHAIN_ID) &&
-                    net.chain.id === AEVUM_CHAIN_ID ? (
-                      <a
-                        href={explorerAddressUrl(selectedNote.vault, AEVUM_CHAIN_ID)!}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-700 hover:underline"
-                      >
-                        {shortHex(selectedNote.vault, 8, 6)}
-                      </a>
-                    ) : (
-                      shortHex(selectedNote.vault, 8, 6)
-                    )}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Live Vault tUSD8 Balance</dt>
-                  <dd className="mono font-bold text-slate-950 tabular-nums">
-                    {formatTusd8(selectedNote.vaultBalance)} tUSD8
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Initial Verified Vendor</dt>
-                  <dd className="mono text-slate-800 tabular-nums">
-                    {selectedNote.payeeHandle} ({shortHex(selectedNote.initialVendor, 6, 4)})
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Current Note Holder (ownerOf)</dt>
-                  <dd className="mono font-semibold text-slate-900 tabular-nums">
-                    {shortHex(selectedNote.currentOwner, 8, 6)}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Chargeback Refund Treasury</dt>
-                  <dd className="mono text-slate-800 tabular-nums">
-                    {shortHex(selectedNote.refundRecipient, 8, 6)}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">ERC-8004 Request Hash</dt>
-                  <dd className="mono text-slate-700 tabular-nums">
-                    {shortHex(selectedNote.requestHash, 10, 6)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-slate-500">Abelian Finality Stage</dt>
-                  <dd>
-                    <StatusPill status={selectedNote.finalityStage} />
-                  </dd>
-                </div>
-              </dl>
+                      net.chain.id === AEVUM_CHAIN_ID && (
+                        <a
+                          href={
+                            explorerAddressUrl(
+                              selectedNote.vault,
+                              AEVUM_CHAIN_ID,
+                            )!
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-[#000000] underline"
+                        >
+                          Vault on Blockscout <ExternalLinkIcon size={11} />
+                        </a>
+                      )}
+                    <CopyButton
+                      variant="parchment"
+                      value={selectedNote.vault}
+                      label="Copy Vault"
+                      className="min-h-7 px-2 py-1 text-[11px]"
+                    />
+                  </div>
+                }
+              />
 
-              {/* Interactive 1-Click Receivable Factoring Box */}
-              <div className="ledger-panel p-3.5 flex flex-col gap-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-950">
-                    1-Click Receivable Factoring (factorNote)
+              {/* Interactive 1-Click Receivable Factoring & Validation Console */}
+              <div className="console-chassis flex flex-col gap-4 p-5">
+                <div className="flex items-center justify-between border-b border-[#e0e0ce]/14 pb-2.5">
+                  <span className="font-display text-xl text-[#e0e0ce]">
+                    1-Click Receivable Factoring
                   </span>
-                  <span className="mono text-[11px] text-slate-600">EIP-3009 / ERC-721</span>
+                  <span className="mono text-[11px] text-[#f2af29]">
+                    EIP-3009 / ERC-721
+                  </span>
                 </div>
 
                 {selectedNote.status === 1 ? (
                   <>
-                    <p className="text-xs text-slate-600">
-                      Assign this funded Note NFT to an institutional liquidity factor at a discount. The vendor receives immediate{" "}
-                      <code className="mono">tUSD8</code>; the locked escrow inside the{" "}
-                      <code className="mono">ERC-6551</code> vault settles directly to the factor once{" "}
-                      <code className="mono">ERC-8004</code> validates delivery.
+                    <p className="text-xs leading-relaxed text-[#e0e0ce]/74">
+                      Assign this funded Note NFT to an institutional liquidity
+                      factor at a discount. The vendor receives immediate{" "}
+                      <code className="mono text-[#f2af29]">tUSD8</code>; the
+                      locked escrow inside the{" "}
+                      <code className="mono text-[#e0e0ce]">ERC-6551</code>{" "}
+                      vault settles directly to{" "}
+                      <code className="mono text-[#e0e0ce]">
+                        ownerOf(noteId)
+                      </code>{" "}
+                      once <code className="mono text-[#e0e0ce]">ERC-8004</code>{" "}
+                      validates delivery.
                     </p>
 
                     {!selectedNote.factored ? (
-                      <div className="flex flex-col gap-2">
-                        <label className="text-xs font-medium text-slate-700">
+                      <div className="flex flex-col gap-2.5">
+                        <label className="text-xs font-medium text-[#e0e0ce]/85">
                           Factor Purchase Price (tUSD8, 6 dec)
                           <input
                             type="text"
                             value={customFactorPrice}
-                            onChange={(e) => setCustomFactorPrice(e.target.value)}
+                            onChange={(e) =>
+                              setCustomFactorPrice(e.target.value)
+                            }
                             className="input-ledger mono mt-1 tabular-nums"
                           />
                         </label>
-                        <button
-                          type="button"
-                          disabled={Boolean(busyAction) || !relayStatus.enabled}
+                        <CinderLatchButton
+                          disabled={
+                            Boolean(busyAction) || !relayStatus.enabled
+                          }
                           onClick={() => void handleFactorNote(selectedNote)}
-                          className="btn-primary w-full text-xs"
+                          className="w-full"
                         >
                           {busyAction === "factor"
                             ? "Executing Atomic Receivable Factoring..."
                             : `Factor Note #${selectedNote.noteId.toString()} for ${customFactorPrice} tUSD8`}
-                        </button>
+                        </CinderLatchButton>
                       </div>
                     ) : (
-                      <div className="rounded border border-indigo-200 bg-indigo-50 p-2.5 text-xs text-indigo-950">
-                        <strong>Already Factored:</strong> Sold to{" "}
-                        <span className="mono">{shortHex(selectedNote.factoredTo, 8, 6)}</span> for{" "}
-                        <strong className="mono tabular-nums">
-                          {formatTusd8(selectedNote.factorPurchasePrice, 3)} tUSD8
+                      <div className="rounded-lg border border-[#f2af29]/55 bg-[#000000] p-3 text-xs text-[#e0e0ce]">
+                        <strong className="text-[#f2af29]">
+                          Already Factored:
+                        </strong>{" "}
+                        Assigned to{" "}
+                        <span className="mono">
+                          {shortHex(selectedNote.factoredTo, 8, 6)}
+                        </span>{" "}
+                        for{" "}
+                        <strong className="mono text-[#f2af29] tabular-nums">
+                          {formatTusd8(selectedNote.factorPurchasePrice, 3)}{" "}
+                          tUSD8
                         </strong>
-                        . Click below to run <code className="mono">ERC-8004</code> validation and settle full face value (
-                        <span className="mono">{formatTusd8(selectedNote.amount)} tUSD8</span>) to the factor.
+                        . Run <code className="mono">ERC-8004</code> validation
+                        below to settle face value (
+                        <span className="mono">
+                          {formatTusd8(selectedNote.amount)} tUSD8
+                        </span>
+                        ) to the factor.
                       </div>
                     )}
 
-                    <button
-                      type="button"
+                    <InsetButton
+                      variant="gold"
+                      size="md"
                       disabled={Boolean(busyAction) || !relayStatus.enabled}
-                      onClick={() => void handleValidateAndSettleNote(selectedNote)}
-                      className="btn-secondary w-full text-xs"
+                      onClick={() =>
+                        void handleValidateAndSettleNote(selectedNote)
+                      }
+                      className="w-full"
                     >
                       {busyAction === "settle"
                         ? "Submitting ERC-8004 Validation..."
-                        : `Validate (100/100) & Settle ${formatTusd8(selectedNote.amount)} tUSD8 to Note Holder`}
-                    </button>
+                        : `Validate (100/100) & Settle ${formatTusd8(selectedNote.amount)} tUSD8`}
+                    </InsetButton>
                   </>
                 ) : (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-[#e0e0ce]/74">
                     This Note is already finalized (
-                    <strong>
+                    <strong className="text-[#f2af29]">
                       {selectedNote.status === 2
                         ? "Validated & Settled"
                         : "Auto-Chargeback Refunded"}
                     </strong>
-                    ). Open a new 0.20 tUSD8 SLA Note above to run live 1-click receivable factoring.
+                    ). Select a Funded Note (such as Note #4 on Chain 44005) or
+                    open a new 0.20 tUSD8 SLA Note above to run live 1-click
+                    receivable factoring.
                   </p>
                 )}
-              </div>
 
-              {/* Immutable ERC-6551 Vault History Log */}
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
-                  ERC-6551 Vault Audit History ({selectedNote.history.length})
-                </div>
-                <div className="flex flex-col gap-2">
-                  {selectedNote.history.map((entry, idx) => (
-                    <div
-                      key={`${entry.action}-${idx}`}
-                      className="rounded-md border border-slate-200 bg-white p-2.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between font-semibold text-slate-900">
-                        <span className="mono">{entry.action}</span>
-                        <span className="mono tabular-nums">
-                          {formatTusd8(entry.amount, 3)} tUSD8
-                        </span>
+                {/* Immutable ERC-6551 Vault History Log */}
+                <div className="border-t border-[#e0e0ce]/14 pt-3">
+                  <div className="mono mb-2 text-[11px] font-semibold tracking-wider text-[#e0e0ce]/65 uppercase">
+                    ERC-6551 Vault Audit History ({selectedNote.history.length})
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {selectedNote.history.map((entry, idx) => (
+                      <div
+                        key={`${entry.action}-${idx}`}
+                        className="console-track p-2.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between font-semibold text-[#e0e0ce]">
+                          <span className="mono text-[#f2af29]">
+                            {entry.action}
+                          </span>
+                          <span className="mono tabular-nums">
+                            {formatTusd8(entry.amount, 3)} tUSD8
+                          </span>
+                        </div>
+                        <div className="mono mt-1 flex flex-wrap justify-between gap-2 text-[11px] text-[#e0e0ce]/60 tabular-nums">
+                          <span>Actor: {shortHex(entry.actor, 6, 4)}</span>
+                          <span>
+                            {entry.validationScore > 0
+                              ? `Score: ${entry.validationScore}/100`
+                              : `Ref: ${shortHex(entry.referenceHash, 6, 4)}`}
+                          </span>
+                        </div>
                       </div>
-                      <div className="mt-1 flex flex-wrap justify-between gap-2 text-[11px] text-slate-500 mono tabular-nums">
-                        <span>Actor: {shortHex(entry.actor, 6, 4)}</span>
-                        <span>
-                          {entry.validationScore > 0
-                            ? `Score: ${entry.validationScore}/100`
-                            : `Ref: ${shortHex(entry.referenceHash, 6, 4)}`}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             </>
           ) : (
-            <div className="py-10 text-center text-xs text-slate-500">
-              Select a minted SLA Clearing Note to inspect its deterministic ERC-6551 Token-Bound Vault and Receivable Factoring controls.
+            <div className="console-chassis py-10 text-center text-xs text-[#e0e0ce]/65">
+              Select a minted SLA Clearing Note to inspect its deterministic
+              ERC-6551 Token-Bound Vault and Receivable Factoring controls.
             </div>
           )}
         </section>

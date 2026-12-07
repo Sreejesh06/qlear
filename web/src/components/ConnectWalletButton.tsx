@@ -19,6 +19,7 @@ import {
 } from "@/lib/chains";
 import { explainError } from "@/lib/errors";
 import { useNetwork } from "@/lib/network";
+import { InsetButton } from "./ui/inset-button";
 
 const erc20BalanceAbi = parseAbi([
   "function balanceOf(address account) view returns (uint256)",
@@ -36,7 +37,12 @@ interface EIP1193Provider {
  */
 export function ConnectWalletButton() {
   const { net, deployments } = useNetwork();
-  const { address, isConnected, chainId, connector: activeConnector } = useAccount();
+  const {
+    address,
+    isConnected,
+    chainId,
+    connector: activeConnector,
+  } = useAccount();
   const connectors = useConnectors();
   const { connectAsync } = useConnect();
   const { disconnect } = useDisconnect();
@@ -63,7 +69,10 @@ export function ConnectWalletButton() {
       if (e.key === "Escape") setOpen(false);
     }
     function handleClickOutside(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(e.target as Node)
+      ) {
         setOpen(false);
       }
     }
@@ -85,8 +94,13 @@ export function ConnectWalletButton() {
       });
     } catch (switchErr: unknown) {
       const code = (switchErr as { code?: number })?.code;
-      const msg = String((switchErr as { message?: string })?.message ?? switchErr);
-      if (code === 4902 || /unrecognized|not added|unknown chain|chainId/i.test(msg)) {
+      const msg = String(
+        (switchErr as { message?: string })?.message ?? switchErr,
+      );
+      if (
+        code === 4902 ||
+        /unrecognized|not added|unknown chain|chainId/i.test(msg)
+      ) {
         await provider.request({
           method: "wallet_addEthereumChain",
           params: [walletAddChainParams(net)],
@@ -110,7 +124,8 @@ export function ConnectWalletButton() {
         | null;
       const fallbackWindowProvider =
         typeof window !== "undefined"
-          ? ((window as unknown as { ethereum?: EIP1193Provider }).ethereum ?? null)
+          ? ((window as unknown as { ethereum?: EIP1193Provider }).ethereum ??
+            null)
           : null;
       const provider = rawProvider ?? fallbackWindowProvider;
 
@@ -134,7 +149,8 @@ export function ConnectWalletButton() {
   async function handleWatchAsset() {
     if (!activeConnector) return;
     try {
-      const provider = (await activeConnector.getProvider()) as EIP1193Provider;
+      const provider =
+        (await activeConnector.getProvider()) as EIP1193Provider;
       await provider.request({
         method: "wallet_watchAsset",
         params: [
@@ -160,29 +176,29 @@ export function ConnectWalletButton() {
   return (
     <div className="relative" ref={wrapperRef}>
       {isConnected && address ? (
-        <button
-          type="button"
-          className="btn-secondary text-xs sm:text-sm"
+        <InsetButton
+          variant="obsidian"
+          size="sm"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="dialog"
         >
           <span
             className="inline-block h-2 w-2 rounded-full"
-            style={{ backgroundColor: onTargetChain ? "#059669" : "#dc2626" }}
+            style={{ backgroundColor: onTargetChain ? "#f2af29" : "#ad343e" }}
             aria-hidden="true"
           />
           <span className="mono tabular-nums">{shortHex(address, 6, 4)}</span>
           {onTargetChain && tusd8Balance.data !== undefined && (
-            <span className="hidden md:inline text-slate-600 mono tabular-nums border-l border-slate-200 pl-2">
+            <span className="mono hidden border-l border-[#e0e0ce]/20 pl-2 text-[#f2af29] tabular-nums md:inline">
               {formatTusd8(tusd8Balance.data)} tUSD8
             </span>
           )}
-        </button>
+        </InsetButton>
       ) : (
-        <button
-          type="button"
-          className="btn-secondary text-xs sm:text-sm"
+        <InsetButton
+          variant="obsidian"
+          size="sm"
           onClick={() => {
             setErrorMsg(null);
             setOpen((v) => !v);
@@ -191,34 +207,34 @@ export function ConnectWalletButton() {
           aria-haspopup="dialog"
         >
           <span>Connect Wallet</span>
-        </button>
+        </InsetButton>
       )}
 
       {open && (
         <div
           role="dialog"
           aria-label="Browser wallet connection"
-          className="ledger-card absolute right-0 z-50 mt-2 w-80 p-4 shadow-lg"
+          className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-[#e0e0ce]/22 bg-[#141414] p-4 text-[#e0e0ce] shadow-[0_18px_38px_rgba(0,0,0,0.68)]"
         >
           {isConnected && address ? (
             <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+              <div className="flex items-center justify-between border-b border-[#e0e0ce]/16 pb-2.5">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <div className="text-[11px] font-semibold tracking-wider text-[#e0e0ce]/60 uppercase">
                     {activeConnector?.name ?? "Connected Wallet"}
                   </div>
-                  <div className="mono text-sm font-semibold tabular-nums">
+                  <div className="mono text-sm font-semibold text-[#e0e0ce] tabular-nums">
                     {shortHex(address, 10, 6)}
                   </div>
                 </div>
-                <span className="mono text-xs text-slate-500 tabular-nums">
+                <span className="mono text-xs text-[#f2af29] tabular-nums">
                   Chain {chainId}
                 </span>
               </div>
 
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-600">tUSD8 Balance (6 dec)</span>
-                <span className="mono font-semibold tabular-nums">
+                <span className="text-[#e0e0ce]/70">tUSD8 Balance (6 dec)</span>
+                <span className="mono font-semibold text-[#e0e0ce] tabular-nums">
                   {tusd8Balance.data !== undefined
                     ? `${formatTusd8(tusd8Balance.data)} tUSD8`
                     : "—"}
@@ -226,61 +242,69 @@ export function ConnectWalletButton() {
               </div>
 
               <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  className="btn-secondary flex-1 text-xs"
+                <InsetButton
+                  variant="obsidian"
+                  size="sm"
+                  className="flex-1"
                   onClick={() => void handleWatchAsset()}
                 >
                   Track tUSD8
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary flex-1 text-xs text-red-700"
+                </InsetButton>
+                <InsetButton
+                  variant="crimson"
+                  size="sm"
+                  className="flex-1"
                   onClick={() => {
                     disconnect();
                     setOpen(false);
                   }}
                 >
                   Disconnect
-                </button>
+                </InsetButton>
               </div>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
               <div>
-                <div className="text-sm font-semibold text-slate-900">
+                <div className="font-display text-lg text-[#e0e0ce]">
                   Connect Browser Wallet
                 </div>
-                <p className="mt-0.5 text-xs text-slate-600">
+                <p className="mt-0.5 text-xs text-[#e0e0ce]/74">
                   Switches wallet to{" "}
-                  <span className="mono font-medium">
+                  <span className="mono font-semibold text-[#f2af29]">
                     {net.shortLabel} ({net.hexChainId})
                   </span>{" "}
-                  before requesting account permissions. Optional for Judge Theatre.
+                  before requesting account permissions. Optional for Judge
+                  Theatre.
                 </p>
               </div>
 
               <div className="flex flex-col gap-2">
                 {dedupedConnectors.map((connector) => (
-                  <button
+                  <InsetButton
                     key={connector.uid}
-                    type="button"
+                    variant="obsidian"
+                    size="sm"
                     disabled={Boolean(busyId)}
                     onClick={() => void handleConnect(connector)}
-                    className="btn-secondary w-full justify-between text-xs"
+                    className="w-full justify-between"
                   >
-                    <span>{connector.name === "Injected" ? "Browser Wallet (MetaMask / Rabby)" : connector.name}</span>
-                    <span className="mono text-[11px] text-slate-500">
+                    <span>
+                      {connector.name === "Injected"
+                        ? "Browser Wallet (MetaMask / Rabby)"
+                        : connector.name}
+                    </span>
+                    <span className="mono text-[11px] text-[#f2af29]">
                       {busyId === connector.uid ? "Switching..." : "EIP-6963"}
                     </span>
-                  </button>
+                  </InsetButton>
                 ))}
               </div>
 
               {errorMsg && (
                 <div
                   role="alert"
-                  className="rounded-md border border-red-200 bg-red-50 p-2.5 text-xs text-red-800"
+                  className="rounded-lg border border-[#ad343e] bg-[#ad343e]/25 p-2.5 text-xs text-[#e0e0ce]"
                 >
                   {errorMsg}
                 </div>

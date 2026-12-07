@@ -13,6 +13,8 @@ import { useNetwork } from "@/lib/network";
 import { ConnectWalletButton } from "./ConnectWalletButton";
 import { ExternalLinkIcon } from "./Icons";
 import { StatusPill, type SemanticStatus } from "./StatusPill";
+import { InsetButton } from "./ui/inset-button";
+import { SegmentedToggleButton } from "./ui/segmented-toggle-button";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview & Judge Theatre" },
@@ -36,7 +38,10 @@ export function Header() {
   const { isConnected, chainId } = useAccount();
 
   const wrongWalletChain =
-    isConnected && chainId !== undefined && chainId !== net.chain.id && !switchingTo;
+    isConnected &&
+    chainId !== undefined &&
+    chainId !== net.chain.id &&
+    !switchingTo;
 
   const modeBadge: SemanticStatus =
     net.key === "fork"
@@ -45,28 +50,36 @@ export function Header() {
         ? "Live Chain 44005"
         : "Read-Only RPC Inspection";
 
-  const tusd8Href = explorerAddressUrl(deployments.tusd8 ?? TUSD8_ADDRESS, AEVUM_CHAIN_ID);
+  const tusd8Href = explorerAddressUrl(
+    deployments.tusd8 ?? TUSD8_ADDRESS,
+    AEVUM_CHAIN_ID,
+  );
+
+  const activeNetIdx = Math.max(
+    0,
+    availableNetworks.findIndex((item) => item.key === net.key),
+  );
 
   return (
-    <header className="border-b border-slate-200 bg-white">
-      {/* Primary Navigation Row */}
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-6">
+    <header className="border-b border-[#e0e0ce]/16 bg-[#000000] text-[#e0e0ce]">
+      {/* Primary Command Bar */}
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
+        <div className="flex items-center gap-7">
           <Link
             href="/"
-            className="flex items-center gap-2.5 text-slate-950 no-underline"
+            className="flex items-center gap-3 text-[#e0e0ce] no-underline"
           >
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 font-mono text-xs font-bold text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-[#f2af29] bg-[#000000] font-mono text-xs font-bold text-[#e0e0ce] shadow-[inset_0_0_0_1px_rgba(242,175,41,0.2)]"
               aria-hidden="true"
             >
               Q8
             </span>
             <div className="flex flex-col">
-              <span className="text-base font-bold leading-none tracking-tight">
+              <span className="font-display text-2xl leading-none font-normal tracking-tight text-[#e0e0ce]">
                 Qlear
               </span>
-              <span className="text-[11px] font-medium text-slate-500">
+              <span className="mt-0.5 font-mono text-[10px] tracking-wider text-[#e0e0ce]/60 uppercase">
                 SLA Clearing &amp; PQC Treasury
               </span>
             </div>
@@ -74,7 +87,7 @@ export function Header() {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-1"
+            className="hidden items-center gap-1 lg:flex"
           >
             {NAV_ITEMS.map((item) => {
               const active =
@@ -86,10 +99,10 @@ export function Header() {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium no-underline transition-colors ${
+                  className={`border-b-2 px-3 py-2 text-sm font-medium no-underline transition-colors ${
                     active
-                      ? "bg-slate-100 text-slate-950 font-semibold"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      ? "border-[#f2af29] font-semibold text-[#e0e0ce]"
+                      : "border-transparent text-[#e0e0ce]/70 hover:border-[#e0e0ce]/25 hover:text-[#e0e0ce]"
                   }`}
                 >
                   {item.label}
@@ -99,43 +112,31 @@ export function Header() {
           </nav>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {availableNetworks.length > 1 && (
-            <div
-              role="radiogroup"
+        <div className="flex flex-wrap items-center gap-2.5">
+          {availableNetworks.length > 1 ? (
+            <SegmentedToggleButton
               aria-label="Target Aevum network"
-              className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5"
-            >
-              {availableNetworks.map((item) => {
-                const checked = item.key === net.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={checked}
-                    disabled={Boolean(switchingTo)}
-                    onClick={() => void selectNetwork(item.key)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
-                      checked
-                        ? "bg-white text-slate-950 shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {item.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
+              options={availableNetworks.map((n) => n.shortLabel)}
+              activeIndex={activeNetIdx}
+              disabled={Boolean(switchingTo)}
+              onChange={(idx) => {
+                const target = availableNetworks[idx];
+                if (target) void selectNetwork(target.key);
+              }}
+            />
+          ) : (
+            <span className="hidden rounded-lg border border-[#e0e0ce]/18 bg-[#141414] px-3 py-1.5 font-mono text-xs font-semibold text-[#f2af29] tabular-nums md:inline-flex">
+              {net.shortLabel} · 44005
+            </span>
           )}
           <ConnectWalletButton />
         </div>
       </div>
 
-      {/* Mobile / Tablet Navigation Bar */}
+      {/* Mobile / Tablet Navigation Strip */}
       <nav
         aria-label="Mobile navigation"
-        className="flex lg:hidden overflow-x-auto border-t border-slate-100 px-4 py-2 gap-1.5"
+        className="flex gap-2 overflow-x-auto border-t border-[#e0e0ce]/12 bg-[#000000] px-4 py-2 lg:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const active =
@@ -147,10 +148,10 @@ export function Header() {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold no-underline ${
+              className={`border-b-2 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap no-underline ${
                 active
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-700"
+                  ? "border-[#f2af29] text-[#f2af29]"
+                  : "border-transparent text-[#e0e0ce]/72 hover:text-[#e0e0ce]"
               }`}
             >
               {item.label}
@@ -159,39 +160,39 @@ export function Header() {
         })}
       </nav>
 
-      {/* Live Network & Abelian ZK-Finality Telemetry Bar */}
-      <div className="border-t border-slate-200 bg-slate-50">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 py-2 text-xs text-slate-600 sm:px-6">
+      {/* Live Network & Abelian ZK-Finality Telemetry Strip */}
+      <div className="border-t border-[#e0e0ce]/14 bg-[#141414]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 py-2 text-xs text-[#e0e0ce]/74 md:px-6">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <StatusPill status={modeBadge} />
             <span className="mono tabular-nums">
               Network:{" "}
-              <strong className="text-slate-900">
+              <strong className="text-[#e0e0ce]">
                 {net.chain.id} ({net.hexChainId})
               </strong>
             </span>
             <span className="mono tabular-nums">
               Block:{" "}
-              <strong className="text-slate-900">
+              <strong className="text-[#e0e0ce]">
                 {telemetry.blockNumber !== null
                   ? telemetry.blockNumber.toLocaleString("en-US")
                   : "syncing..."}
               </strong>
             </span>
-            <span className="mono tabular-nums inline-flex items-center gap-1">
+            <span className="mono inline-flex items-center gap-1 tabular-nums">
               tUSD8 (6 dec):{" "}
               {tusd8Href ? (
                 <a
                   href={tusd8Href}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-0.5 font-semibold text-blue-700 hover:underline"
+                  className="inline-flex items-center gap-0.5 font-semibold text-[#f2af29] underline decoration-[#f2af29]/55 underline-offset-2 hover:decoration-[#f2af29]"
                 >
                   {shortHex(deployments.tusd8 ?? TUSD8_ADDRESS, 6, 4)}
                   <ExternalLinkIcon size={11} />
                 </a>
               ) : (
-                <strong className="text-slate-900">
+                <strong className="text-[#e0e0ce]">
                   {shortHex(deployments.tusd8 ?? TUSD8_ADDRESS, 6, 4)}
                 </strong>
               )}
@@ -201,7 +202,7 @@ export function Header() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="mono tabular-nums">
               Virtual Batch:{" "}
-              <strong className="text-slate-900">
+              <strong className="text-[#e0e0ce]">
                 {telemetry.virtualBatch !== null
                   ? `#${telemetry.virtualBatch.toLocaleString("en-US")}`
                   : "—"}
@@ -209,7 +210,7 @@ export function Header() {
             </span>
             <span className="mono tabular-nums">
               Abelian ZK-Verified Batch:{" "}
-              <strong className="text-emerald-800">
+              <strong className="text-[#f2af29]">
                 {telemetry.verifiedBatch !== null
                   ? `#${telemetry.verifiedBatch.toLocaleString("en-US")}`
                   : "—"}
@@ -223,11 +224,11 @@ export function Header() {
       {switchingTo && (
         <div
           role="status"
-          className="border-t border-blue-200 bg-blue-50 px-4 py-2 text-xs text-blue-900"
+          className="border-t border-[#f2af29]/45 bg-[#141414] px-4 py-2 text-xs text-[#e0e0ce]"
         >
           <div className="mx-auto max-w-7xl">
             Confirm chain switch to{" "}
-            <strong className="mono">
+            <strong className="mono text-[#f2af29]">
               {switchingTo.label} ({switchingTo.hexChainId})
             </strong>{" "}
             in your browser wallet.
@@ -238,7 +239,7 @@ export function Header() {
       {switchError && !switchingTo && (
         <div
           role="alert"
-          className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900"
+          className="border-t border-[#ad343e] bg-[#ad343e]/25 px-4 py-2 text-xs text-[#e0e0ce]"
         >
           <div className="mx-auto max-w-7xl">{switchError}</div>
         </div>
@@ -247,24 +248,25 @@ export function Header() {
       {wrongWalletChain && (
         <div
           role="alert"
-          className="border-t border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950"
+          className="border-t border-[#ad343e] bg-[#ad343e] px-4 py-2 text-xs text-[#e0e0ce]"
         >
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
             <span>
               Connected wallet is on Chain{" "}
-              <strong className="mono tabular-nums">{chainId}</strong>, while console is set to{" "}
+              <strong className="mono tabular-nums">{chainId}</strong>, while
+              console is set to{" "}
               <strong className="mono tabular-nums">
                 {net.label} ({net.hexChainId})
               </strong>
               .
             </span>
-            <button
-              type="button"
-              className="btn-secondary min-h-7 px-2.5 py-1 text-xs"
+            <InsetButton
+              variant="parchment"
+              size="sm"
               onClick={() => void selectNetwork(net.key)}
             >
               Switch Wallet to {net.shortLabel}
-            </button>
+            </InsetButton>
           </div>
         </div>
       )}
