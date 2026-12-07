@@ -13,6 +13,7 @@ import { useAccount } from "wagmi";
 import {
   AEVUM_CHAIN_ID,
   AEVUM_FORK_CHAIN_ID,
+  DEFAULT_AEVUM_DEPLOYMENTS,
   NETWORK_CONFIGS,
   OFFICIAL_MLDSA65_VERIFIER,
   TUSD8_ADDRESS,
@@ -65,6 +66,7 @@ function staticEnvDeployments(key: NetworkKey): QlearDeploymentAddresses {
       chainId: AEVUM_FORK_CHAIN_ID,
       tusd8: TUSD8_ADDRESS,
       treasury: parseAddressOrUndefined(process.env.NEXT_PUBLIC_TREASURY_FORK),
+      treasuryFactory: parseAddressOrUndefined(process.env.NEXT_PUBLIC_TREASURY_FACTORY_FORK),
       slaNote: parseAddressOrUndefined(process.env.NEXT_PUBLIC_SLA_NOTE_FORK),
       erc8004Registry: parseAddressOrUndefined(process.env.NEXT_PUBLIC_ERC8004_FORK),
       erc6551Registry: parseAddressOrUndefined(process.env.NEXT_PUBLIC_ERC6551_REGISTRY_FORK),
@@ -77,14 +79,30 @@ function staticEnvDeployments(key: NetworkKey): QlearDeploymentAddresses {
   return {
     chainId: AEVUM_CHAIN_ID,
     tusd8: TUSD8_ADDRESS,
-    treasury: parseAddressOrUndefined(process.env.NEXT_PUBLIC_TREASURY_AEVUM),
-    slaNote: parseAddressOrUndefined(process.env.NEXT_PUBLIC_SLA_NOTE_AEVUM),
-    erc8004Registry: parseAddressOrUndefined(process.env.NEXT_PUBLIC_ERC8004_AEVUM),
-    erc6551Registry: parseAddressOrUndefined(process.env.NEXT_PUBLIC_ERC6551_REGISTRY_AEVUM),
-    noteAccountImpl: parseAddressOrUndefined(process.env.NEXT_PUBLIC_NOTE_ACCOUNT_IMPL_AEVUM),
+    treasury:
+      parseAddressOrUndefined(process.env.NEXT_PUBLIC_TREASURY_AEVUM) ??
+      DEFAULT_AEVUM_DEPLOYMENTS.treasury,
+    treasuryFactory:
+      parseAddressOrUndefined(process.env.NEXT_PUBLIC_TREASURY_FACTORY_AEVUM) ??
+      DEFAULT_AEVUM_DEPLOYMENTS.treasuryFactory,
+    slaNote:
+      parseAddressOrUndefined(process.env.NEXT_PUBLIC_SLA_NOTE_AEVUM) ??
+      DEFAULT_AEVUM_DEPLOYMENTS.slaNote,
+    erc8004Registry:
+      parseAddressOrUndefined(process.env.NEXT_PUBLIC_ERC8004_AEVUM) ??
+      DEFAULT_AEVUM_DEPLOYMENTS.erc8004Registry,
+    erc6551Registry:
+      parseAddressOrUndefined(process.env.NEXT_PUBLIC_ERC6551_REGISTRY_AEVUM) ??
+      DEFAULT_AEVUM_DEPLOYMENTS.erc6551Registry,
+    noteAccountImpl:
+      parseAddressOrUndefined(process.env.NEXT_PUBLIC_NOTE_ACCOUNT_IMPL_AEVUM) ??
+      DEFAULT_AEVUM_DEPLOYMENTS.noteAccountImpl,
     pqcVerifier:
       parseAddressOrUndefined(process.env.NEXT_PUBLIC_PQC_VERIFIER_AEVUM) ??
-      OFFICIAL_MLDSA65_VERIFIER,
+      DEFAULT_AEVUM_DEPLOYMENTS.pqcVerifier,
+    deployBlock:
+      process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM?.trim() ||
+      DEFAULT_AEVUM_DEPLOYMENTS.deployBlock,
   };
 }
 
@@ -294,13 +312,13 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
       chainId: net.chain.id,
       tusd8: dynamic?.tusd8 ?? envBase.tusd8,
       treasury: envBase.treasury ?? dynamic?.treasury,
-      treasuryFactory: dynamic?.treasuryFactory,
+      treasuryFactory: envBase.treasuryFactory ?? dynamic?.treasuryFactory,
       slaNote: envBase.slaNote ?? dynamic?.slaNote,
       erc8004Registry: envBase.erc8004Registry ?? dynamic?.erc8004Registry,
       erc6551Registry: envBase.erc6551Registry ?? dynamic?.erc6551Registry,
       noteAccountImpl: envBase.noteAccountImpl ?? dynamic?.noteAccountImpl,
       pqcVerifier: envBase.pqcVerifier ?? dynamic?.pqcVerifier ?? OFFICIAL_MLDSA65_VERIFIER,
-      deployBlock: dynamic?.deployBlock,
+      deployBlock: dynamic?.deployBlock ?? envBase.deployBlock,
     };
   }, [net.chain.id, net.key, serverDeployments]);
 

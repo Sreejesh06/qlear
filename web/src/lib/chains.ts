@@ -65,6 +65,20 @@ export interface QlearDeploymentAddresses {
   deployBlock?: string;
 }
 
+/** Verified Qlear protocol deployment on live QDay Aevum Testnet (Chain 44005, Blockscout-verified). */
+export const DEFAULT_AEVUM_DEPLOYMENTS: QlearDeploymentAddresses = {
+  chainId: AEVUM_CHAIN_ID,
+  tusd8: TUSD8_ADDRESS,
+  treasury: "0x8a01bb316BBd412E83341F97177A2b4d80708e61",
+  treasuryFactory: "0x09852710873F0Af09dc18323bdb6C6F183230f52",
+  slaNote: "0x697a58B63C09C671A243cbc49bBb752A495eD4d7",
+  erc8004Registry: "0x59fE6a4bCFA7fBCa1F79af0dFd71df470BBa2484",
+  erc6551Registry: "0x955c73f386DBB2816855F2fe96042329FCCbbce4",
+  noteAccountImpl: "0x6FC02Ff417181B62ecA6dc14eeBd3d7F5480863d",
+  pqcVerifier: "0xfdc9B7A3b3D0B24DcfFbbfDdd9c8144Cd946369f",
+  deployBlock: "5168304",
+};
+
 export interface NetworkConfig {
   key: NetworkKey;
   label: string;

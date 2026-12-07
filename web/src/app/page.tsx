@@ -15,6 +15,7 @@ import {
 } from "@/components/Icons";
 import { StatusPill, type SemanticStatus } from "@/components/StatusPill";
 import {
+  AEVUM_FORK_CHAIN_ID,
   OFFICIAL_MLDSA65_VERIFIER,
   explorerAddressUrl,
   explorerTxUrl,
@@ -195,11 +196,13 @@ export default function OverviewTheatrePage() {
         ]);
         const ownerMatchesCfo =
           currentOwner.toLowerCase() === bundle.cfoOwner.address.toLowerCase();
+        const minExistingBalance =
+          net.chain.id === AEVUM_FORK_CHAIN_ID ? 250_000n : 140_000n;
         if (
           code &&
           code !== "0x" &&
           ownerMatchesCfo &&
-          bal >= 250_000n &&
+          bal >= minExistingBalance &&
           mandate.active &&
           !mandate.lockedOut
         ) {
@@ -245,8 +248,9 @@ export default function OverviewTheatrePage() {
       gasUsed: provData.gasUsed,
     });
 
-    // 2. Fund 2.00 tUSD8 (2_000_000 base units, 6 decimals) gaslessly via EIP-3009 ReceiveWithAuthorization
-    const depositAmount = 2_000_000n;
+    // 2. Fund session treasury gaslessly via EIP-3009 ReceiveWithAuthorization (2.00 tUSD8 on fork, 0.20 tUSD8 on live 44005)
+    const depositAmount =
+      net.chain.id === AEVUM_FORK_CHAIN_ID ? 2_000_000n : 200_000n;
     const depositId = buildDeterministicOrderRef("session-deposit");
     const authNonce = await client.readContract({
       address: treasuryAddr,
@@ -337,9 +341,9 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 0,
-      title: "Gasless EIP-3009 Treasury Deposit (2.00 tUSD8) & Scoped Agent Mandate Armed",
+      title: `Gasless EIP-3009 Treasury Deposit (${formatTusd8(depositAmount)} tUSD8) & Scoped Agent Mandate Armed`,
       statusPill: "Mandate Active",
-      detail: `Deposited 2.00 tUSD8 via order-bound EIP-3009 nonce and armed agent ${shortHex(bundle.agentSession.address, 6, 4)} (0.25 tUSD8/tx cap, 1.50 tUSD8/day cap, min CoP score 80, 3-strike lockout).`,
+      detail: `Deposited ${formatTusd8(depositAmount)} tUSD8 via order-bound EIP-3009 nonce and armed agent ${shortHex(bundle.agentSession.address, 6, 4)} (0.25 tUSD8/tx cap, 1.50 tUSD8/day cap, min CoP score 80, 3-strike lockout).`,
       txHash: depJson.hash,
       blockNumber: depJson.blockNumber,
       gasUsed: depJson.gasUsed,

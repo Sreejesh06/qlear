@@ -22,6 +22,7 @@ import {
 import {
   AEVUM_CHAIN_ID,
   AEVUM_FORK_CHAIN_ID,
+  DEFAULT_AEVUM_DEPLOYMENTS,
   OFFICIAL_MLDSA65_VERIFIER,
   TUSD8_ADDRESS,
   aevumFork,
@@ -170,9 +171,15 @@ export function resolveServerDeployments(chainId: number): ExtendedDeploymentAdd
   const isFork = chainId === AEVUM_FORK_CHAIN_ID;
   const fromJson = loadFromAddressesJson(chainId);
   const fromBroadcast = loadFromFoundryBroadcast(chainId);
+  const liveFallback = isFork ? undefined : DEFAULT_AEVUM_DEPLOYMENTS;
 
   const envTreasury = parseAddressOrUndefined(
     isFork ? process.env.NEXT_PUBLIC_TREASURY_FORK : process.env.NEXT_PUBLIC_TREASURY_AEVUM,
+  );
+  const envFactory = parseAddressOrUndefined(
+    isFork
+      ? process.env.NEXT_PUBLIC_TREASURY_FACTORY_FORK
+      : process.env.NEXT_PUBLIC_TREASURY_FACTORY_AEVUM,
   );
   const envNote = parseAddressOrUndefined(
     isFork ? process.env.NEXT_PUBLIC_SLA_NOTE_FORK : process.env.NEXT_PUBLIC_SLA_NOTE_AEVUM,
@@ -198,16 +205,40 @@ export function resolveServerDeployments(chainId: number): ExtendedDeploymentAdd
 
   return {
     chainId,
-    tusd8: fromJson.tusd8 ?? fromBroadcast.tusd8 ?? TUSD8_ADDRESS,
-    treasury: envTreasury ?? fromJson.treasury ?? fromBroadcast.treasury,
-    treasuryFactory: fromJson.treasuryFactory ?? fromBroadcast.treasuryFactory,
-    slaNote: envNote ?? fromJson.slaNote ?? fromBroadcast.slaNote,
-    erc8004Registry: env8004 ?? fromJson.erc8004Registry ?? fromBroadcast.erc8004Registry,
-    erc6551Registry: env6551 ?? fromJson.erc6551Registry ?? fromBroadcast.erc6551Registry,
-    noteAccountImpl: envImpl ?? fromJson.noteAccountImpl ?? fromBroadcast.noteAccountImpl,
+    tusd8: fromJson.tusd8 ?? fromBroadcast.tusd8 ?? liveFallback?.tusd8 ?? TUSD8_ADDRESS,
+    treasury:
+      envTreasury ?? fromJson.treasury ?? fromBroadcast.treasury ?? liveFallback?.treasury,
+    treasuryFactory:
+      envFactory ??
+      fromJson.treasuryFactory ??
+      fromBroadcast.treasuryFactory ??
+      liveFallback?.treasuryFactory,
+    slaNote: envNote ?? fromJson.slaNote ?? fromBroadcast.slaNote ?? liveFallback?.slaNote,
+    erc8004Registry:
+      env8004 ??
+      fromJson.erc8004Registry ??
+      fromBroadcast.erc8004Registry ??
+      liveFallback?.erc8004Registry,
+    erc6551Registry:
+      env6551 ??
+      fromJson.erc6551Registry ??
+      fromBroadcast.erc6551Registry ??
+      liveFallback?.erc6551Registry,
+    noteAccountImpl:
+      envImpl ??
+      fromJson.noteAccountImpl ??
+      fromBroadcast.noteAccountImpl ??
+      liveFallback?.noteAccountImpl,
     pqcVerifier:
-      envVerifier ?? fromJson.pqcVerifier ?? fromBroadcast.pqcVerifier ?? OFFICIAL_MLDSA65_VERIFIER,
-    deployBlock: fromJson.deployBlock,
+      envVerifier ??
+      fromJson.pqcVerifier ??
+      fromBroadcast.pqcVerifier ??
+      liveFallback?.pqcVerifier ??
+      OFFICIAL_MLDSA65_VERIFIER,
+    deployBlock:
+      fromJson.deployBlock ??
+      (!isFork ? process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM?.trim() : undefined) ??
+      liveFallback?.deployBlock,
   };
 }
 

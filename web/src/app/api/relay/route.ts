@@ -19,6 +19,7 @@ import {
   qlearHybridTreasuryAbi,
   qlearSlaNoteAbi,
   qlearTreasuryFactoryAbi,
+  tusd8Abi,
 } from "@/lib/contracts";
 import { explainError } from "@/lib/errors";
 import {
@@ -35,18 +36,19 @@ export const runtime = "nodejs";
 
 const PER_IP_PER_MINUTE = 30;
 const PER_SENDER_PER_MINUTE = 15;
+const LIVE_DRIPS_PER_IP_PER_HOUR = 3;
 const DAILY_TX_LIMIT = Number(process.env.RELAYER_DAILY_TX_LIMIT ?? 500);
 const MAX_EIP3009_WINDOW = 3600n;
 
 const rateBuckets = new Map<string, number[]>();
-function isRateLimited(bucket: string, limit: number): boolean {
+function isRateLimited(bucket: string, limit: number, windowMs = 60_000): boolean {
   const now = Date.now();
-  const recent = (rateBuckets.get(bucket) ?? []).filter((t) => now - t < 60_000);
+  const recent = (rateBuckets.get(bucket) ?? []).filter((t) => now - t < windowMs);
   recent.push(now);
   rateBuckets.set(bucket, recent);
   if (rateBuckets.size > 5_000) {
     for (const [k, stamps] of rateBuckets) {
-      if (stamps.every((t) => now - t >= 60_000)) rateBuckets.delete(k);
+      if (stamps.every((t) => now - t >= windowMs)) rateBuckets.delete(k);
     }
   }
   return recent.length > limit;
@@ -272,15 +274,66 @@ export async function POST(req: Request) {
         // Fund ephemeral CFO owner with gas + 10.00 forked tUSD8 (10_000_000 base units, 6 decimals)
         await fundTusd8OnLocalFork(cfoOwner, 10_000_000n, dep.tusd8);
       } else {
-        // On live 44005, drip tiny gas (0.004 tQDAY) if cfoOwner has zero gas for configureMandate
-        const bal = await client.getBalance({ address: cfoOwner });
-        if (bal < 1_000_000_000_000_000n) {
-          const dripHash = await wallet.sendTransaction({
-            to: cfoOwner,
-            value: 4_000_000_000_000_000n,
-            type: "legacy",
-          });
-          await client.waitForTransactionReceipt({ hash: dripHash });
+        // On live Chain 44005, drip 0.004 tQDAY gas and 0.20 tUSD8 (200_000 base units) when needed, capped at 3 drips/IP/hour
+        const [gasBal, cfoTusd8Bal, relayerTusd8Bal] = await Promise.all([
+          client.getBalance({ address: cfoOwner }),
+          client.readContract({
+            address: dep.tusd8,
+            abi: tusd8Abi,
+            functionName: "balanceOf",
+            args: [cfoOwner],
+          }),
+          client.readContract({
+            address: dep.tusd8,
+            abi: tusd8Abi,
+            functionName: "balanceOf",
+            args: [relayerAccount.address],
+          }),
+        ]);
+
+        const needsGasDrip = gasBal < 1_000_000_000_000_000n;
+        const needsTusd8Drip = cfoTusd8Bal < 200_000n && relayerTusd8Bal >= 400_000n;
+
+        if (needsGasDrip || needsTusd8Drip) {
+          if (
+            isRateLimited(
+              `live-drip:${ip}`,
+              LIVE_DRIPS_PER_IP_PER_HOUR,
+              3_600_000,
+            )
+          ) {
+            return fail(
+              "Live Chain 44005 session drip limit reached (max 3 per IP per hour). Connect a funded wallet or switch to Local Fork 440050.",
+              429,
+            );
+          }
+
+          if (needsGasDrip) {
+            const dripHash = await wallet.sendTransaction({
+              to: cfoOwner,
+              value: 4_000_000_000_000_000n,
+              type: "legacy",
+            });
+            txSentToday++;
+            await client.waitForTransactionReceipt({ hash: dripHash });
+          }
+
+          if (needsTusd8Drip) {
+            const transferCall = {
+              account: relayerAccount,
+              address: dep.tusd8,
+              abi: tusd8Abi,
+              functionName: "transfer",
+              args: [cfoOwner, 200_000n],
+            } as const;
+            await client.simulateContract(transferCall);
+            const tusd8Hash = await wallet.writeContract({
+              ...transferCall,
+              type: "legacy",
+            });
+            txSentToday++;
+            await client.waitForTransactionReceipt({ hash: tusd8Hash });
+          }
         }
       }
 
