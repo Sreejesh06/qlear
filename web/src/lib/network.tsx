@@ -208,6 +208,14 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
         if (data.deployments["440050"]) nextMap.fork = data.deployments["440050"];
         setServerDeployments(nextMap);
 
+        if (typeof data.forkReachable === "boolean") {
+          setTelemetry((prev) =>
+            prev.forkReachable === data.forkReachable
+              ? prev
+              : { ...prev, forkReachable: Boolean(data.forkReachable) },
+          );
+        }
+
         // If user has no saved preference and a local fork is actively deployed & reachable, select fork automatically for zero-config E2E testing
         if (
           !autoSelectedOnce &&
@@ -233,21 +241,24 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     async function pollTelemetry() {
+      const checkForkInBrowser = net.key === "fork";
       const [headHex, forkHex, virtualHex, verifiedHex] = await Promise.all([
         rpcCall<string>(net.rpcUrl, "eth_blockNumber"),
-        rpcCall<string>(NETWORK_CONFIGS.fork.rpcUrl, "eth_blockNumber"),
+        checkForkInBrowser
+          ? rpcCall<string>(NETWORK_CONFIGS.fork.rpcUrl, "eth_blockNumber")
+          : Promise.resolve(null),
         rpcCall<string>(aevumRpcUrl, "zkevm_virtualBatchNumber"),
         rpcCall<string>(aevumRpcUrl, "zkevm_verifiedBatchNumber"),
       ]);
       if (!active) return;
-      setTelemetry({
+      setTelemetry((prev) => ({
         blockNumber: headHex ? BigInt(headHex) : null,
         forkHeadBlock: forkHex ? BigInt(forkHex) : null,
-        forkReachable: Boolean(forkHex),
+        forkReachable: checkForkInBrowser ? Boolean(forkHex) : prev.forkReachable,
         virtualBatch: virtualHex ? Number(BigInt(virtualHex)) : null,
         verifiedBatch: verifiedHex ? Number(BigInt(verifiedHex)) : null,
         lastUpdatedIso: new Date().toISOString(),
-      });
+      }));
     }
     void pollTelemetry();
     const timer = setInterval(() => void pollTelemetry(), 8_000);
@@ -255,7 +266,7 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
       active = false;
       clearInterval(timer);
     };
-  }, [net.rpcUrl]);
+  }, [net.key, net.rpcUrl]);
 
   const selectNetwork = useCallback(
     async (nextKey: NetworkKey) => {
@@ -275,8 +286,20 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
               params: [{ chainId: target.hexChainId }],
             });
           } catch (switchErr: unknown) {
-            const code = (switchErr as { code?: number })?.code;
-            if (code === 4902 || /unrecognized|not added|unknown chain/i.test(String(switchErr))) {
+            const errObj = switchErr as {
+              code?: number;
+              message?: string;
+              cause?: { code?: number; message?: string };
+              data?: { originalError?: { code?: number } };
+            };
+            const code =
+              errObj?.code ??
+              errObj?.data?.originalError?.code ??
+              errObj?.cause?.code;
+            const msg = String(
+              errObj?.message ?? errObj?.cause?.message ?? switchErr,
+            );
+            if (code === 4902 || /unrecognized|not added|unknown chain|chainId/i.test(msg)) {
               await provider.request({
                 method: "wallet_addEthereumChain",
                 params: [walletAddChainParams(target)],

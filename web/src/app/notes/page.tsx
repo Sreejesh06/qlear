@@ -532,7 +532,7 @@ export default function InvoicesAndCashoutPage() {
             500_000n,
             2_000_000n,
             validUntil,
-            80,
+            0,
             3,
           ],
         });

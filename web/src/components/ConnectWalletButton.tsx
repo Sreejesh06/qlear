@@ -87,14 +87,30 @@ export function ConnectWalletButton() {
 
   async function ensureChainBeforeAccounts(provider: EIP1193Provider) {
     try {
+      const currentHex = (await provider
+        .request({ method: "eth_chainId" })
+        .catch(() => null)) as string | null;
+      if (currentHex && currentHex.toLowerCase() === net.hexChainId.toLowerCase()) {
+        return;
+      }
       await provider.request({
         method: "wallet_switchEthereumChain",
         params: [{ chainId: net.hexChainId }],
       });
     } catch (switchErr: unknown) {
-      const code = (switchErr as { code?: number })?.code;
+      const errObj = switchErr as {
+        code?: number;
+        message?: string;
+        cause?: { code?: number; message?: string };
+        data?: { originalError?: { code?: number; message?: string } };
+      };
+      const code =
+        errObj?.code ?? errObj?.data?.originalError?.code ?? errObj?.cause?.code;
       const msg = String(
-        (switchErr as { message?: string })?.message ?? switchErr,
+        errObj?.message ??
+          errObj?.data?.originalError?.message ??
+          errObj?.cause?.message ??
+          switchErr,
       );
       if (
         code === 4902 ||
@@ -103,10 +119,6 @@ export function ConnectWalletButton() {
         await provider.request({
           method: "wallet_addEthereumChain",
           params: [walletAddChainParams(net)],
-        });
-        await provider.request({
-          method: "wallet_switchEthereumChain",
-          params: [{ chainId: net.hexChainId }],
         });
       } else {
         throw switchErr;
@@ -134,6 +146,7 @@ export function ConnectWalletButton() {
         );
       }
 
+      await provider.request({ method: "eth_requestAccounts" }).catch(() => null);
       await ensureChainBeforeAccounts(provider);
       await connectAsync({ connector, chainId: net.chain.id });
       setOpen(false);

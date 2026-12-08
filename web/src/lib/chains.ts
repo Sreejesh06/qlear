@@ -176,6 +176,6 @@ export function walletAddChainParams(net: NetworkConfig) {
     chainName: net.chain.name,
     nativeCurrency: net.chain.nativeCurrency,
     rpcUrls: [net.rpcUrl],
-    blockExplorerUrls: net.hasExplorer ? [AEVUM_EXPLORER_URL] : undefined,
+    ...(net.hasExplorer ? { blockExplorerUrls: [AEVUM_EXPLORER_URL] } : {}),
   };
 }

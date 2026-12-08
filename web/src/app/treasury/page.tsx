@@ -364,6 +364,19 @@ export default function VaultAndSpendLimitsPage() {
       }
 
       const client = createBrowserPublicClient(net.chain.id);
+      if (net.chain.id !== 440050) {
+        const ownerTusd8Bal = await client.readContract({
+          address: deployments.tusd8,
+          abi: tusd8Abi,
+          functionName: "balanceOf",
+          args: [ownerAcct.address],
+        });
+        if (ownerTusd8Bal < amountRaw) {
+          throw new Error(
+            `Session wallet holds $${formatTusd8(ownerTusd8Bal)} tUSD8 on Live Testnet. Choose a smaller top-up or connect your MetaMask wallet.`,
+          );
+        }
+      }
       const depositId = keccak256(toBytes(`qlear:console-dep:${Date.now()}`));
       const nonce = await client.readContract({
         address: snap.address,

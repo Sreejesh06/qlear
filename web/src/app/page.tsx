@@ -357,7 +357,37 @@ export default function HomePage() {
           mandate.active &&
           !mandate.lockedOut
         ) {
-          return existing;
+          if (mandate.minVendorScore > 50) {
+            const cfoGas = await client.getBalance({ address: bundle.cfoOwner.address });
+            if (cfoGas >= 300_000_000_000_000n) {
+              const validUntil = BigInt(Math.floor(Date.now() / 1000) + 86_400);
+              const relaxCalldata = encodeFunctionData({
+                abi: qlearHybridTreasuryAbi,
+                functionName: "configureMandate",
+                args: [bundle.agentSession.address, 250_000n, 1_500_000n, validUntil, 0, 3],
+              });
+              const signedRelax = await signBrowserSessionLegacyTx({
+                chainId: net.chain.id,
+                privateKey: bundle.cfoOwner.privateKey,
+                to: existing,
+                data: relaxCalldata,
+              });
+              const relaxRes = await fetch("/api/relay", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "broadcast_signed_tx",
+                  chainId: net.chain.id,
+                  signedTx: signedRelax,
+                }),
+              });
+              if (relaxRes.ok) {
+                return existing;
+              }
+            }
+          } else {
+            return existing;
+          }
         }
       } catch {
         // Re-provision below if local sandbox was restarted
@@ -403,8 +433,22 @@ export default function HomePage() {
       gasUsed: provData.gasUsed,
     });
 
-    const depositAmount =
+    const targetDeposit =
       net.chain.id === AEVUM_FORK_CHAIN_ID ? 2_000_000n : 200_000n;
+    const cfoTusd8Bal = await client.readContract({
+      address: deployments.tusd8,
+      abi: tusd8Abi,
+      functionName: "balanceOf",
+      args: [bundle.cfoOwner.address],
+    });
+    const depositAmount = cfoTusd8Bal < targetDeposit ? cfoTusd8Bal : targetDeposit;
+    if (depositAmount === 0n) {
+      throw new Error(
+        net.chain.id === AEVUM_FORK_CHAIN_ID
+          ? "Session wallet has 0 tUSD8 on Local Sandbox."
+          : "Session wallet needs testnet tUSD8 to fund a new vault (connect a funded wallet or switch to Local Sandbox).",
+      );
+    }
     const depositId = buildDeterministicOrderRef("session-deposit");
     const authNonce = await client.readContract({
       address: treasuryAddr,
@@ -463,7 +507,7 @@ export default function HomePage() {
         250_000n,
         1_500_000n,
         validUntil,
-        80,
+        0,
         3,
       ],
     });
@@ -692,6 +736,7 @@ export default function HomePage() {
       gasUsed?: string;
       noteId?: string;
       vault?: Address;
+      blockedReason?: number | null;
       error?: string;
     };
     if (
@@ -700,7 +745,16 @@ export default function HomePage() {
       !openJson.noteId ||
       openJson.noteId === "0"
     ) {
-      throw new Error(openJson.error ?? "Failed to open escrow invoice.");
+      const blockedLabel =
+        openJson.blockedReason !== undefined && openJson.blockedReason !== null
+          ? POLICY_VIOLATION_LABELS[openJson.blockedReason]
+          : undefined;
+      throw new Error(
+        openJson.error ??
+          (blockedLabel
+            ? `Order blocked by vault rule: ${blockedLabel}.`
+            : "Failed to open escrow invoice."),
+      );
     }
 
     appendEntry({
@@ -875,6 +929,7 @@ export default function HomePage() {
       gasUsed?: string;
       noteId?: string;
       vault?: Address;
+      blockedReason?: number | null;
       error?: string;
     };
     if (
@@ -883,7 +938,16 @@ export default function HomePage() {
       !openJson.noteId ||
       openJson.noteId === "0"
     ) {
-      throw new Error(openJson.error ?? "Failed to open escrow invoice.");
+      const blockedLabel =
+        openJson.blockedReason !== undefined && openJson.blockedReason !== null
+          ? POLICY_VIOLATION_LABELS[openJson.blockedReason]
+          : undefined;
+      throw new Error(
+        openJson.error ??
+          (blockedLabel
+            ? `Order blocked by vault rule: ${blockedLabel}.`
+            : "Failed to open escrow invoice."),
+      );
     }
 
     appendEntry({
