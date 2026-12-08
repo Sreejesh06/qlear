@@ -1245,10 +1245,10 @@ export default function HomePage() {
         <div className="glass-card relative overflow-hidden p-6 sm:p-8 md:p-10">
           <div className="flex flex-col justify-between gap-6 border-b border-white/8 pb-7 lg:flex-row lg:items-end">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#a371f4] uppercase">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wider text-[#a371f4] uppercase">
                 <span>Interactive Sandbox &amp; Testnet Runner</span>
                 {treasurySnap && (
-                  <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-medium text-white/75 normal-case tabular-nums">
+                  <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-white/75 normal-case tabular-nums">
                     Vault Balance: ${formatTusd8(treasurySnap.balanceRaw)}
                   </span>
                 )}
