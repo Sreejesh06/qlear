@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" fill="none">
+  <defs>
+    <linearGradient id="qlear-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5c6cf6"/>
+      <stop offset="100%" stop-color="#a371f4"/>
+    </linearGradient>
+    <radialGradient id="qlear-glow" cx="0.16" cy="0.5" r="0.55">
+      <stop offset="0%" stop-color="#5c6cf6" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#a371f4" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#06050a" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dark-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1b1a24" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="260" rx="20" fill="#06050a"/>
+  <rect width="1200" height="260" rx="20" fill="url(#dark-grid)" opacity="0.8"/>
+  <rect width="1200" height="260" rx="20" fill="url(#qlear-glow)"/>
+  <rect x="1" y="1" width="1198" height="258" rx="19" stroke="#242232" stroke-width="1.5"/>
+
+  <!-- Left hexagonal mark container -->
+  <g transform="translate(68, 66)">
+    <rect width="128" height="128" rx="30" fill="#0d0c14"/>
+    <rect x="1.5" y="1.5" width="125" height="125" rx="28.5" stroke="url(#qlear-grad)" stroke-opacity="0.6" stroke-width="2.5"/>
+    <path d="M64 28.8L92.8 45.6V79.2L64 96L35.2 79.2V45.6L64 28.8Z" stroke="url(#qlear-grad)" stroke-width="6.5" stroke-linejoin="round"/>
+    <circle cx="64" cy="62.4" r="9.5" fill="#ffffff"/>
+  </g>
+
+  <!-- Wordmark and subtitle -->
+  <text x="234" y="114" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="54" font-weight="700" letter-spacing="-1.5">Qlear</text>
+  <text x="236" y="152" fill="#b4b2c4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="400">Programmable SLA clearing notes &amp; quantum-sealed treasuries for tUSD8 on QDay Aevum</text>
+
+  <!-- Spec pills -->
+  <g transform="translate(236, 174)">
+    <rect width="124" height="30" rx="8" fill="#12111b" stroke="#2b293b" stroke-width="1"/>
+    <circle cx="16" cy="15" r="3.5" fill="#5c6cf6"/>
+    <text x="28" y="19.5" fill="#e4e3ee" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600">Chain 44005</text>
+
+    <rect x="136" width="106" height="30" rx="8" fill="#12111b" stroke="#2b293b" stroke-width="1"/>
+    <text x="152" y="19.5" fill="#d3d1e2" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="500">ERC-6551</text>
+
+    <rect x="254" width="106" height="30" rx="8" fill="#12111b" stroke="#2b293b" stroke-width="1"/>
+    <text x="270" y="19.5" fill="#d3d1e2" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="500">ERC-8004</text>
+
+    <rect x="372" width="114" height="30" rx="8" fill="#12111b" stroke="#2b293b" stroke-width="1"/>
+    <text x="388" y="19.5" fill="#a371f4" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600">ML-DSA-65</text>
+  </g>
+</svg>
