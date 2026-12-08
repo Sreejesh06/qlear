@@ -146,7 +146,15 @@ export function ConnectWalletButton() {
         );
       }
 
-      await provider.request({ method: "eth_requestAccounts" }).catch(() => null);
+      try {
+        await provider.request({ method: "eth_requestAccounts" });
+      } catch (reqErr: unknown) {
+        const code =
+          (reqErr as { code?: number })?.code ??
+          (reqErr as { data?: { originalError?: { code?: number } } })?.data
+            ?.originalError?.code;
+        if (code === 4001 || code === -32002) throw reqErr;
+      }
       await ensureChainBeforeAccounts(provider);
       await connectAsync({ connector, chainId: net.chain.id });
       setOpen(false);

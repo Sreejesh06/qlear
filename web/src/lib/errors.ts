@@ -1,12 +1,18 @@
 import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError } from "viem";
 
 export function explainError(error: unknown): string {
-  if (!(error instanceof Error)) return "Operation failed. Inspect RPC response and retry.";
+  const full = error instanceof Error ? `${error.message} | ${collectErrorText(error)}` : collectErrorText(error);
+  if (!full) return "Operation failed. Inspect RPC response and retry.";
 
-  const full = collectErrorText(error);
   const duplicateRpc = /same RPC endpoint as existing network for chain \w+ \('([^']*)'\)/.exec(full);
   if (duplicateRpc) {
     return `Wallet already stores network "${duplicateRpc[1]}" with the same RPC URL. Select or edit that network in your wallet.`;
+  }
+  if (/already pending|-32002/i.test(full)) {
+    return "MetaMask already has a connection prompt open — open the MetaMask extension/sidepanel to approve or cancel it, then retry.";
+  }
+  if (/User rejected|4001|rejected the request/i.test(full)) {
+    return "Request cancelled in wallet. No changes were made.";
   }
 
   if (/MissingMLDSA65QuantumSeal/i.test(full)) {
@@ -38,7 +44,7 @@ export function explainError(error: unknown): string {
     return error.shortMessage || error.message;
   }
 
-  return error.message;
+  return error instanceof Error ? error.message : full;
 }
 
 function collectErrorText(err: unknown, depth = 0): string {
