@@ -7,7 +7,7 @@ import {
 } from "@qlear/sdk/tusd8";
 import { parseX402Quote } from "@qlear/sdk/x402";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import {
@@ -93,6 +93,7 @@ export default function OverviewTheatrePage() {
     lockedOut: boolean;
     pqcNonce: bigint;
   } | null>(null);
+  const snapReqIdRef = useRef(0);
 
   const sessionTreasury =
     bundle?.sessionTreasuryByChain[String(net.chain.id)] ??
@@ -114,9 +115,11 @@ export default function OverviewTheatrePage() {
 
   const refreshTreasurySnapshot = useCallback(
     async (treasuryAddr: Address, agentAddr?: Address) => {
+      const reqId = ++snapReqIdRef.current;
       try {
         const client = createBrowserPublicClient(net.chain.id);
         const code = await client.getCode({ address: treasuryAddr });
+        if (reqId !== snapReqIdRef.current) return;
         if (!code || code === "0x") return;
 
         const [bal, owner, pqcNonce] = await Promise.all([
@@ -151,6 +154,7 @@ export default function OverviewTheatrePage() {
           lockedOut = mandate.lockedOut;
         }
 
+        if (reqId !== snapReqIdRef.current) return;
         setTreasurySnap({
           address: treasuryAddr,
           balanceRaw: bal,
@@ -167,12 +171,16 @@ export default function OverviewTheatrePage() {
   );
 
   useEffect(() => {
+    setTreasurySnap(null);
     if (sessionTreasury) {
       void refreshTreasurySnapshot(
         sessionTreasury,
         bundle?.agentSession.address,
       );
     }
+    return () => {
+      snapReqIdRef.current++;
+    };
   }, [bundle?.agentSession.address, refreshTreasurySnapshot, sessionTreasury]);
 
   async function handleLivePqcProbe() {
@@ -1693,8 +1701,11 @@ export default function OverviewTheatrePage() {
                                 <ExternalLinkIcon size={11} />
                               </a>
                             ) : (
-                              <strong className="text-[#e0e0ce]">
-                                {item.txHash}
+                              <strong
+                                className="text-[#e0e0ce] break-all"
+                                title={item.txHash}
+                              >
+                                {shortHex(item.txHash, 10, 8)}
                               </strong>
                             )}
                           </span>

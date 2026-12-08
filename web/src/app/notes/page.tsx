@@ -5,7 +5,7 @@ import {
   receiveWithAuthorizationTypes,
   tusd8Domain,
 } from "@qlear/sdk/tusd8";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { useAccount, useConfig } from "wagmi";
@@ -161,10 +161,18 @@ export default function SLANotesAndFactoringPage() {
     txHash?: Hex;
   } | null>(null);
   const [customFactorPrice, setCustomFactorPrice] = useState("0.198");
+  const loadReqIdRef = useRef(0);
+
+  useEffect(() => {
+    setSelectedNoteId(null);
+    setActionMessage(null);
+  }, [net.chain.id]);
 
   const loadNotes = useCallback(async () => {
+    const reqId = ++loadReqIdRef.current;
     if (!deployments.slaNote) {
       setNotes([]);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -252,26 +260,35 @@ export default function SLANotesAndFactoringPage() {
         }),
       );
 
+      if (reqId !== loadReqIdRef.current) return;
       setNotes(loaded);
-      if (loaded.length > 0 && selectedNoteId === null) {
-        setSelectedNoteId(loaded[0].noteId);
-      }
+      setSelectedNoteId((prev) =>
+        prev !== null && loaded.some((n) => n.noteId === prev)
+          ? prev
+          : (loaded[0]?.noteId ?? null),
+      );
     } catch {
+      if (reqId !== loadReqIdRef.current) return;
       setNotes([]);
     } finally {
-      setLoading(false);
+      if (reqId === loadReqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [
     deployments.slaNote,
     deployments.tusd8,
     net.chain.id,
-    selectedNoteId,
     telemetry.verifiedBatch,
     telemetry.virtualBatch,
   ]);
 
   useEffect(() => {
+    setNotes([]);
     void loadNotes();
+    return () => {
+      loadReqIdRef.current++;
+    };
   }, [loadNotes]);
 
   const selectedNote =

@@ -5,7 +5,7 @@ import {
   receiveWithAuthorizationTypes,
   tusd8Domain,
 } from "@qlear/sdk/tusd8";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isAddress, keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import {
@@ -109,6 +109,12 @@ export default function HybridTreasuryPage() {
   // Sovereignty plane inputs
   const [ceilingStr, setCeilingStr] = useState("15.00");
   const [rotationTarget, setRotationTarget] = useState("");
+  const loadReqIdRef = useRef(0);
+
+  useEffect(() => {
+    setFeedback(null);
+    setPreflightResult(null);
+  }, [net.chain.id]);
 
   useEffect(() => {
     if (bundle && !rotationTarget) {
@@ -122,6 +128,7 @@ export default function HybridTreasuryPage() {
     null;
 
   const loadTreasuryState = useCallback(async () => {
+    const reqId = ++loadReqIdRef.current;
     if (!activeTreasuryAddr) {
       setSnap(null);
       return;
@@ -129,6 +136,7 @@ export default function HybridTreasuryPage() {
     try {
       const client = createBrowserPublicClient(net.chain.id);
       const code = await client.getCode({ address: activeTreasuryAddr });
+      if (reqId !== loadReqIdRef.current) return;
       if (!code || code === "0x") {
         setSnap(null);
         return;
@@ -236,11 +244,13 @@ export default function HybridTreasuryPage() {
             args: ["alpha-data.qday"],
           })
           .catch(() => [{ wallet: DEFAULT_ALPHA_VENDOR_WALLET }]);
+        if (reqId !== loadReqIdRef.current) return;
         setPreflightWallet((prev) =>
           prev === DEFAULT_ALPHA_VENDOR_WALLET ? prof.wallet : prev,
         );
       }
 
+      if (reqId !== loadReqIdRef.current) return;
       setSnap({
         address: activeTreasuryAddr,
         owner,
@@ -257,6 +267,7 @@ export default function HybridTreasuryPage() {
         mandate: mandateObj,
       });
     } catch {
+      if (reqId !== loadReqIdRef.current) return;
       setSnap(null);
     }
   }, [
@@ -268,7 +279,11 @@ export default function HybridTreasuryPage() {
   ]);
 
   useEffect(() => {
+    setSnap(null);
     void loadTreasuryState();
+    return () => {
+      loadReqIdRef.current++;
+    };
   }, [loadTreasuryState]);
 
   /** Resolves which browser ephemeral ECDSA key currently controls `snap.owner` */
