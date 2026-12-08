@@ -61,9 +61,9 @@ export const TerminalLogCard = forwardRef<HTMLDivElement, TerminalLogCardProps>(
     >
       <div
         data-slot="terminal-log-card-header"
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0e0ce]/16 bg-[#141414] px-4 py-2.5"
+        className="flex items-center justify-between gap-2 border-b border-[#e0e0ce]/16 bg-[#141414] px-4 py-2.5"
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex gap-1.5" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-[#ad343e]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#f2af29]" />

@@ -18,6 +18,8 @@ export type ThermalReceiptCardProps = Readonly<
     storeAddress?: string;
     orderId?: string;
     date?: string;
+    heroKpiLabel?: string;
+    heroKpiValue?: string;
     items?: readonly ThermalReceiptItem[];
     subtotalLabel?: string;
     subtotal?: string;
@@ -47,6 +49,8 @@ export const ThermalReceiptCard = forwardRef<
       storeAddress = "QDay Aevum Chain 44005 · ERC-6551",
       orderId = "NOTE #1",
       date = "ABELIAN ZK-VERIFIED",
+      heroKpiLabel,
+      heroKpiValue,
       items = defaultItems,
       subtotalLabel = "Escrow Principal",
       subtotal = "0.050000 tUSD8",
@@ -79,20 +83,20 @@ export const ThermalReceiptCard = forwardRef<
         />
 
         <div data-slot="thermal-receipt-card-header" className="text-center">
-          <p className="text-xs font-bold tracking-[0.18em] text-[#000000] uppercase">
+          <p className="text-xs font-bold tracking-[0.16em] text-[#000000] uppercase">
             {storeName}
           </p>
-          <p className="mt-1 text-[11px] leading-snug text-[#474747]">
+          <p className="mt-1 font-sans text-xs leading-snug text-[#474747]">
             {storeAddress}
           </p>
-          <p className="mt-1.5 text-[11px] font-semibold text-[#474747]">
+          <p className="mt-1 text-[11px] font-semibold text-[#474747]">
             {orderId} · {date}
           </p>
           {stampBadge && (
             <div className="mt-2.5 flex justify-center">
               <span
                 className={cn(
-                  "inline-block rounded px-2.5 py-0.5 text-[10px] font-bold tracking-[0.18em] uppercase",
+                  "inline-block rounded px-2.5 py-0.5 text-[10px] font-bold tracking-[0.16em] uppercase",
                   stampTone === "crimson"
                     ? "border border-[#ad343e] bg-[#ad343e] text-[#e0e0ce]"
                     : stampTone === "settled"
@@ -106,6 +110,19 @@ export const ThermalReceiptCard = forwardRef<
           )}
         </div>
 
+        {heroKpiValue && (
+          <div className="mt-3.5 rounded-lg border border-[#000000]/18 bg-[#d5d5c1] px-3.5 py-3 text-center">
+            {heroKpiLabel && (
+              <div className="font-sans text-[11px] font-semibold tracking-wider text-[#474747] uppercase">
+                {heroKpiLabel}
+              </div>
+            )}
+            <div className="mt-1 font-mono text-[30px] leading-none font-bold tracking-[-0.03em] text-[#000000] tabular-nums md:text-[32px]">
+              {heroKpiValue}
+            </div>
+          </div>
+        )}
+
         <div
           data-slot="thermal-receipt-card-divider"
           className="my-3.5 border-t border-dashed border-[#000000]/28"
@@ -117,7 +134,7 @@ export const ThermalReceiptCard = forwardRef<
               key={item.name}
               className="flex items-baseline justify-between gap-3 text-xs"
             >
-              <span className="min-w-0 truncate text-[#474747]">
+              <span className="min-w-0 truncate font-sans text-[#474747]">
                 {item.name}
               </span>
               <span className="shrink-0 font-semibold text-[#000000]">
@@ -131,21 +148,21 @@ export const ThermalReceiptCard = forwardRef<
 
         <div className="space-y-1 text-xs">
           <div className="flex justify-between gap-2 text-[#474747]">
-            <span>{subtotalLabel}</span>
+            <span className="font-sans">{subtotalLabel}</span>
             <span className="font-medium text-[#000000]">{subtotal}</span>
           </div>
           <div className="flex justify-between gap-2 text-[#474747]">
-            <span>{taxLabel}</span>
+            <span className="font-sans">{taxLabel}</span>
             <span className="font-medium text-[#000000]">{tax}</span>
           </div>
           <div className="flex justify-between gap-2 border-t border-[#000000]/16 pt-2 text-sm font-bold text-[#000000]">
-            <span>{totalLabel}</span>
+            <span className="font-sans">{totalLabel}</span>
             <span>{total}</span>
           </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-dashed border-[#000000]/22 pt-3">
-          <div className="min-w-0 text-[11px] leading-snug text-[#474747]">
+          <div className="min-w-0 font-sans text-[11px] leading-snug text-[#474747]">
             {footer}
           </div>
           <QrCode

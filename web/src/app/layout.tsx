@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { Azeret_Mono, Besley, Schibsted_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { Header } from "@/components/Header";
 import { FineGrainPattern } from "@/components/ui/fine-grain-pattern";
@@ -7,40 +7,42 @@ import { GraphPaperPattern } from "@/components/ui/graph-paper-pattern";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const instrumentSerif = Instrument_Serif({
+const besley = Besley({
   subsets: ["latin"],
-  weight: "400",
+  weight: ["500", "600", "700", "800"],
   style: ["normal", "italic"],
-  variable: "--font-instrument-serif",
+  variable: "--font-besley",
   display: "swap",
 });
 
-const geistSans = Geist({
+const schibstedGrotesk = Schibsted_Grotesk({
   subsets: ["latin"],
-  variable: "--font-geist-sans",
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-schibsted",
   display: "swap",
 });
 
-const geistMono = Geist_Mono({
+const azeretMono = Azeret_Mono({
   subsets: ["latin"],
-  variable: "--font-geist-mono",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-azeret",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "Qlear · Programmable SLA Clearing & Post-Quantum Treasury",
+    default: "Qlear · Programmable Escrow & Post-Quantum Vault",
     template: "%s · Qlear on QDay Aevum",
   },
   description:
-    "ERC-6551 self-custodying SLA clearing notes, ERC-8004 validation chargebacks, and FIPS 204 ML-DSA-65 hybrid post-quantum treasuries for tUSD8 on QDay Aevum (Chain 44005).",
+    "Hold AI and vendor payments in ERC-6551 escrow notes, settle or auto-refund on ERC-8004 delivery checks, and protect vault keys with NIST FIPS 204 ML-DSA-65 on QDay Aevum (Chain 44005).",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${geistSans.variable} ${geistMono.variable}`}
+      className={`${besley.variable} ${schibstedGrotesk.variable} ${azeretMono.variable}`}
     >
       <body className="min-h-screen bg-[#474747] text-[#e0e0ce]">
         <GraphPaperPattern className="min-h-screen">
@@ -51,7 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <footer className="border-t border-[#e0e0ce]/16 bg-[#000000] py-5 text-xs text-[#e0e0ce]/72">
                 <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 md:px-6">
                   <div className="flex items-center gap-2.5">
-                    <span className="font-display text-base text-[#e0e0ce]">
+                    <span className="font-display text-base font-extrabold text-[#e0e0ce]">
                       Qlear
                     </span>
                     <span className="text-[#e0e0ce]/35">/</span>

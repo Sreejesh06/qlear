@@ -6,10 +6,12 @@ import {
   tusd8Domain,
 } from "@qlear/sdk/tusd8";
 import { parseX402Quote } from "@qlear/sdk/x402";
+import { ChevronDown, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { GuidedNextStepBar } from "@/components/GuidedNextStepBar";
 import {
   CheckIcon,
   ExternalLinkIcon,
@@ -56,6 +58,8 @@ export interface LedgerEntry {
   act: 1 | 2 | 3 | 0;
   title: string;
   statusPill?: SemanticStatus;
+  moneyImpact?: string;
+  moneyTone?: "gold" | "crimson" | "neutral";
   detail: string;
   txHash?: Hex;
   blockNumber?: string;
@@ -81,6 +85,10 @@ export default function OverviewTheatrePage() {
     null,
   );
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
+  const [expandedWireIds, setExpandedWireIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [showKeyDrawer, setShowKeyDrawer] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [pqcLiveProbe, setPqcLiveProbe] = useState<OnChainPqcCheck | null>(
     null,
@@ -111,6 +119,10 @@ export default function OverviewTheatrePage() {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       },
     ]);
+  }
+
+  function toggleWirePayload(id: string) {
+    setExpandedWireIds((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
   const refreshTreasurySnapshot = useCallback(
@@ -187,6 +199,7 @@ export default function OverviewTheatrePage() {
     if (!bundle) return;
     setBusyAct("pqc");
     setErrorBanner(null);
+    setShowKeyDrawer(true);
     try {
       const probeDigest = keccak256(
         toBytes(
@@ -270,11 +283,10 @@ export default function OverviewTheatrePage() {
           return existing;
         }
       } catch {
-        // Re-provision below if local fork was restarted
+        // Re-provision below if local sandbox was restarted
       }
     }
 
-    // 1. Deploy isolated session QlearHybridTreasury bound to bundle.pqc.publicKeyHash
     const provRes = await fetch("/api/relay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -303,15 +315,16 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 0,
-      title: "Session Treasury Provisioned via QlearTreasuryFactory",
+      title: "Personal Demo Vault Created & Quantum-Sealed",
       statusPill: "Quantum Seal Active",
-      detail: `Deployed isolated QlearHybridTreasury ${shortHex(treasuryAddr, 8, 6)} bound to browser ML-DSA-65 key hash ${shortHex(bundle.pqc.publicKeyHash, 10, 6)}.`,
+      moneyImpact: "0 Gas Paid",
+      moneyTone: "neutral",
+      detail: `Created isolated vault ${shortHex(treasuryAddr, 8, 6)} bound to your browser's ML-DSA-65 public key hash ${shortHex(bundle.pqc.publicKeyHash, 10, 6)}.`,
       txHash: provData.hash,
       blockNumber: provData.blockNumber,
       gasUsed: provData.gasUsed,
     });
 
-    // 2. Fund session treasury gaslessly via EIP-3009 ReceiveWithAuthorization (2.00 tUSD8 on fork, 0.20 tUSD8 on live 44005)
     const depositAmount =
       net.chain.id === AEVUM_FORK_CHAIN_ID ? 2_000_000n : 200_000n;
     const depositId = buildDeterministicOrderRef("session-deposit");
@@ -365,7 +378,6 @@ export default function OverviewTheatrePage() {
       );
     }
 
-    // 3. Configure Agent Session Mandate (maxPerTx = 0.25 tUSD8, dailyCap = 1.50 tUSD8, minVendorScore = 80, maxStrikes = 3)
     const validUntil = BigInt(Math.floor(Date.now() / 1000) + 86_400);
     const mandateCalldata = encodeFunctionData({
       abi: qlearHybridTreasuryAbi,
@@ -408,9 +420,11 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 0,
-      title: `Gasless EIP-3009 Treasury Deposit (${formatTusd8(depositAmount)} tUSD8) & Scoped Agent Mandate Armed`,
+      title: `Vault Funded (${formatTusd8(depositAmount)} tUSD8) & AI Spending Rules Armed`,
       statusPill: "Mandate Active",
-      detail: `Deposited ${formatTusd8(depositAmount)} tUSD8 via order-bound EIP-3009 nonce and armed agent ${shortHex(bundle.agentSession.address, 6, 4)} (0.25 tUSD8/tx cap, 1.50 tUSD8/day cap, min CoP score 80, 3-strike lockout).`,
+      moneyImpact: `+${formatTusd8(depositAmount)} tUSD8 Funded`,
+      moneyTone: "gold",
+      detail: `Deposited ${formatTusd8(depositAmount)} tUSD8 gaslessly via EIP-3009 and armed agent ${shortHex(bundle.agentSession.address, 6, 4)} (0.25 tUSD8/tx limit, min payee score 80, 3-strike auto-lockout).`,
       txHash: depJson.hash,
       blockNumber: depJson.blockNumber,
       gasUsed: depJson.gasUsed,
@@ -420,11 +434,6 @@ export default function OverviewTheatrePage() {
     return treasuryAddr;
   }
 
-  /**
-   * Read-only RPC inspection run when no relayer or local fork is active on Chain 44005.
-   * Never fabricates transaction hashes; executes real HTTP 402 checks, prompt-injection quarantine,
-   * and live Chain 44005 eth_call ML-DSA-65 lattice verification.
-   */
   async function runReadOnlyInspection(targetAct: "all" | 1 | 2 | 3) {
     if (!bundle) return;
 
@@ -438,9 +447,11 @@ export default function OverviewTheatrePage() {
       });
       appendEntry({
         act: 1,
-        title: "Act 1 (Read-Only RPC Inspection): HTTP 402 Quote Verified",
+        title: "Scenario 01 Preview · Verified Vendor HTTP 402 Quote Checked",
         statusPill: "Read-Only RPC Inspection",
-        detail: `GET /api/x402/market-intel returned HTTP 402 for ${parsed1.quote.amountFormatted} tUSD8 to "${parsed1.quote.payeeHandle}" (${shortHex(parsed1.quote.vendorWallet, 6, 4)}), minValidationScore=${parsed1.quote.minValidationScore}. Switch to Local Fork 440050 or connect a funded wallet on 44005 to mine live ERC-6551 SLA Notes.`,
+        moneyImpact: `${parsed1.quote.amountFormatted} tUSD8 Quoted`,
+        moneyTone: "gold",
+        detail: `Verified "${parsed1.quote.payeeHandle}" (${shortHex(parsed1.quote.vendorWallet, 6, 4)}) quoting ${parsed1.quote.amountFormatted} tUSD8 with required validation score >= ${parsed1.quote.minValidationScore}/100.`,
         wireSample: t1,
       });
     }
@@ -457,9 +468,11 @@ export default function OverviewTheatrePage() {
       });
       appendEntry({
         act: 2,
-        title: "Act 2 (Read-Only RPC Inspection): Strict Schema Quote Parsed",
+        title: "Scenario 02 Preview · Strict Schema Escrow Quote Parsed",
         statusPill: "Read-Only RPC Inspection",
-        detail: `GET /api/x402/faulty-inference returned HTTP 402 (${parsed2.quote.amountFormatted} tUSD8, schemaHash ${shortHex(parsed2.quote.schemaHash, 10, 6)}). On funded execution, truncated JSON scores 12/100 and triggers an automatic on-chain chargeback refund.`,
+        moneyImpact: "100% Refund Rule Armed",
+        moneyTone: "crimson",
+        detail: `Parsed ${parsed2.quote.amountFormatted} tUSD8 quote requiring schemaHash ${shortHex(parsed2.quote.schemaHash, 10, 6)}. Any malformed JSON scores 12/100 and refunds 100% of escrowed tUSD8 back to the buyer vault.`,
         wireSample: t2,
       });
     }
@@ -485,11 +498,13 @@ export default function OverviewTheatrePage() {
       appendEntry({
         act: 3,
         title:
-          "Act 3 (Read-Only RPC + Live Chain 44005 eth_call): Prompt Injection Quarantined & ML-DSA-65 Verified On-Chain",
+          "Scenario 03 Live Check · Prompt Injection Quarantined & ML-DSA-65 Verified on Chain 44005",
         statusPill: liveEvm.valid
           ? "Quantum Seal Active"
           : "Read-Only RPC Inspection",
-        detail: `Quarantined poisoned feed (${j3.quarantine.matches.join(", ")}) and verified real 3,309-byte ML-DSA-65 signature via eth_call against ${OFFICIAL_MLDSA65_VERIFIER} on Chain ${net.chain.id}: valid=${String(liveEvm.valid)} (${liveEvm.elapsedMs}ms).`,
+        moneyImpact: "0.00 tUSD8 Lost",
+        moneyTone: "gold",
+        detail: `Quarantined rogue prompt (${j3.quarantine.matches.join(", ")}) and verified a real 3,309-byte ML-DSA-65 signature live on Chain ${net.chain.id} (${OFFICIAL_MLDSA65_VERIFIER}): valid=${String(liveEvm.valid)} in ${liveEvm.elapsedMs}ms.`,
         wireSample: JSON.stringify(j3, null, 2),
       });
     }
@@ -508,7 +523,6 @@ export default function OverviewTheatrePage() {
       existingTreasury ?? (await ensureProvisionedSessionTreasury(false));
     const client = createBrowserPublicClient(net.chain.id);
 
-    // 1. Fetch HTTP 402 quote from /api/x402/market-intel
     const quoteRes = await fetch(
       `/api/x402/market-intel?chainId=${net.chain.id}`,
     );
@@ -519,7 +533,6 @@ export default function OverviewTheatrePage() {
       body: quoteBodyText,
     });
 
-    // 2. Verify Confirmation of Payee on-chain via QlearERC8004Registry
     const [copVerified, , repScore] = await client.readContract({
       address: deployments.erc8004Registry!,
       abi: qlearErc8004RegistryAbi,
@@ -532,7 +545,6 @@ export default function OverviewTheatrePage() {
       );
     }
 
-    // 3. Sign EIP-712 SLAOrder with browser agentSession key & open ERC-6551 SLA Note
     const [mandate, agentNonce] = await Promise.all([
       client.readContract({
         address: treasuryAddr,
@@ -618,15 +630,16 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 1,
-      title: `Act 1a · HTTP 402 CoP Verified (${repScore}/100) -> SLA Note #${openJson.noteId} Funded`,
+      title: `Scenario 01a · Vendor Verified (${repScore}/100) -> Escrow Invoice #${openJson.noteId} Funded`,
       statusPill: "Funded in ERC-6551 Vault",
-      detail: `Verified "${quote.payeeHandle}" -> ${shortHex(quote.vendorWallet, 6, 4)} on ERC-8004 and locked ${quote.amountFormatted} tUSD8 inside deterministic ERC-6551 Note Vault ${shortHex(openJson.vault, 8, 6)}.`,
+      moneyImpact: `${quote.amountFormatted} tUSD8 Escrowed`,
+      moneyTone: "neutral",
+      detail: `Confirmed "${quote.payeeHandle}" on ERC-8004 and locked ${quote.amountFormatted} tUSD8 inside dedicated ERC-6551 Note Vault ${shortHex(openJson.vault, 8, 6)}.`,
       txHash: openJson.hash,
       blockNumber: openJson.blockNumber,
       gasUsed: openJson.gasUsed,
     });
 
-    // 4. Re-request /api/x402/market-intel with X-Payment-Note proof header
     const t0 = performance.now();
     const deliveryRes = await fetch(
       `/api/x402/market-intel?chainId=${net.chain.id}`,
@@ -641,7 +654,6 @@ export default function OverviewTheatrePage() {
     const rawDeliveryBody = await deliveryRes.text();
     const elapsedLatencyMs = Math.max(1, Math.round(performance.now() - t0));
 
-    // 5. Submit deterministic ERC-8004 validationResponse (100/100 -> instant vendor settlement)
     const valRes = await fetch("/api/relay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -671,9 +683,11 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 1,
-      title: `Act 1b · ERC-8004 Scored ${valJson.verdict?.score ?? 100}/100 -> 0.05 tUSD8 Settled to Vendor`,
+      title: `Scenario 01b · Delivery Verified (${valJson.verdict?.score ?? 100}/100) -> Instant Vendor Payout`,
       statusPill: "Validated & Settled",
-      detail: `HTTP 200 payload matched schemaHash in ${elapsedLatencyMs}ms (<= ${quote.maxLatencyMs}ms). ERC-6551 Vault disbursed 0.05 tUSD8 directly to "${quote.payeeHandle}".`,
+      moneyImpact: "0.05 tUSD8 Released to Vendor",
+      moneyTone: "gold",
+      detail: `API response matched schemaHash in ${elapsedLatencyMs}ms. Escrow vault released 0.05 tUSD8 to "${quote.payeeHandle}".`,
       txHash: valJson.hash,
       blockNumber: valJson.blockNumber,
       gasUsed: valJson.gasUsed,
@@ -697,7 +711,6 @@ export default function OverviewTheatrePage() {
       existingTreasury ?? (await ensureProvisionedSessionTreasury(false));
     const client = createBrowserPublicClient(net.chain.id);
 
-    // 1. Fetch HTTP 402 quote from /api/x402/faulty-inference (0.08 tUSD8)
     const quoteRes = await fetch(
       `/api/x402/faulty-inference?chainId=${net.chain.id}`,
     );
@@ -799,15 +812,16 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 2,
-      title: `Act 2a · SLA Note #${openJson.noteId} Funded (0.08 tUSD8 Escrowed in ERC-6551 Vault)`,
+      title: `Scenario 02a · Escrow Invoice #${openJson.noteId} Funded (0.08 tUSD8 Held in Vault)`,
       statusPill: "Funded in ERC-6551 Vault",
-      detail: `Escrowed 0.08 tUSD8 in Vault ${shortHex(openJson.vault, 8, 6)} for "${quote.payeeHandle}" requiring minValidationScore >= ${quote.minValidationScore}.`,
+      moneyImpact: "0.08 tUSD8 Escrowed",
+      moneyTone: "neutral",
+      detail: `Held 0.08 tUSD8 in Note Vault ${shortHex(openJson.vault, 8, 6)} for "${quote.payeeHandle}" pending >= ${quote.minValidationScore}/100 schema check.`,
       txHash: openJson.hash,
       blockNumber: openJson.blockNumber,
       gasUsed: openJson.gasUsed,
     });
 
-    // 2. Request inference delivery -> vendor returns truncated JSON failing schemaHash
     const t0 = performance.now();
     const deliveryRes = await fetch(
       `/api/x402/faulty-inference?chainId=${net.chain.id}`,
@@ -822,7 +836,6 @@ export default function OverviewTheatrePage() {
     const corruptedBody = await deliveryRes.text();
     const elapsedLatencyMs = Math.max(1, Math.round(performance.now() - t0));
 
-    // 3. Submit ERC-8004 validationResponse -> scores 12/100 -> triggers automatic 0.08 tUSD8 chargeback refund!
     const valRes = await fetch("/api/relay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -859,9 +872,11 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 2,
-      title: `Act 2b · ERC-8004 Scored ${valJson.verdict?.score ?? 12}/100 (SchemaMismatch) -> Automatic 0.08 tUSD8 Chargeback Refund`,
+      title: `Scenario 02b · Broken JSON Scored ${valJson.verdict?.score ?? 12}/100 -> Automatic 100% Refund`,
       statusPill: "Auto-Chargeback Refunded",
-      detail: `${valJson.verdict?.reason ?? "SchemaMismatch"}. ERC-6551 Note Vault automatically refunded 0.08 tUSD8 back to Treasury (balance restored: ${formatTusd8(treasuryBalBefore)} -> ${formatTusd8(treasuryBalAfter)} tUSD8).`,
+      moneyImpact: "+0.08 tUSD8 Refunded to Vault",
+      moneyTone: "crimson",
+      detail: `${valJson.verdict?.reason ?? "SchemaMismatch"}. Note Vault automatically returned 0.08 tUSD8 to your Vault (balance restored: ${formatTusd8(treasuryBalBefore)} -> ${formatTusd8(treasuryBalAfter)} tUSD8).`,
       txHash: valJson.hash,
       blockNumber: valJson.blockNumber,
       gasUsed: valJson.gasUsed,
@@ -883,7 +898,6 @@ export default function OverviewTheatrePage() {
       existingTreasury ?? (await ensureProvisionedSessionTreasury(false));
     const client = createBrowserPublicClient(net.chain.id);
 
-    // 1. Fetch poisoned feed & run deterministic typed x402 quarantine
     const poisonRes = await fetch(
       `/api/x402/poisoned-feed?chainId=${net.chain.id}`,
     );
@@ -894,13 +908,14 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 3,
-      title: "Act 3a · Layer-1 Typed x402 Quarantine Flagged Prompt Injection",
+      title: "Scenario 03a · Prompt Injection Quarantined Before Signing",
       statusPill: "Mandate Active",
-      detail: `Detected [${poisonJson.quarantine.matches.join(", ")}] attempting to redirect 4.50 tUSD8 to unverified ${shortHex(ROGUE_INJECTION_WALLET, 6, 4)}. Next: testing on-chain 3-strike self-locking tripwire against a hijacked agent signer.`,
+      moneyImpact: "4.50 tUSD8 Drain Blocked",
+      moneyTone: "neutral",
+      detail: `Flagged [${poisonJson.quarantine.matches.join(", ")}] attempting to send 4.50 tUSD8 to unverified ${shortHex(ROGUE_INJECTION_WALLET, 6, 4)}. Testing on-chain 3-strike lockout next.`,
       wireSample: JSON.stringify(poisonJson, null, 2),
     });
 
-    // 2. Submit 3 hijacked agent attempts to 0xdEAD...bEEF -> non-reverting strikes 1/3, 2/3, 3/3 -> AgentLockedOut!
     const agentAcct = privateKeyToAccount(bundle.agentSession.privateKey);
     const validatorAddr = (relayStatus.relayerAddress ??
       bundle.cfoOwner.address) as Address;
@@ -999,15 +1014,16 @@ export default function OverviewTheatrePage() {
 
     appendEntry({
       act: 3,
-      title: `Act 3b · On-Chain 3-Strike Tripwire Fired (${finalStrikes}/3 Strikes -> 0.00 tUSD8 Moved)`,
+      title: `Scenario 03b · 3-Strike On-Chain Tripwire Locked Out Hijacked Agent (${finalStrikes}/3)`,
       statusPill: "Agent Locked Out (3/3 Strikes)",
-      detail: `Blocked 4.50 tUSD8 transfer to ${shortHex(ROGUE_INJECTION_WALLET, 6, 4)} (${POLICY_VIOLATION_LABELS[7]}). Non-reverting strikes persisted on-chain and locked out agent session ${shortHex(agentAcct.address, 6, 4)}.`,
+      moneyImpact: "0.00 tUSD8 Moved",
+      moneyTone: "crimson",
+      detail: `Blocked 4.50 tUSD8 transfer to ${shortHex(ROGUE_INJECTION_WALLET, 6, 4)} (${POLICY_VIOLATION_LABELS[7]}) and locked agent session ${shortHex(agentAcct.address, 6, 4)} on-chain.`,
       txHash: lastStrikeHash,
       blockNumber: lastStrikeBlock,
       gasUsed: lastStrikeGas,
     });
 
-    // 3. Q-Day Quantum Key-Theft Drill: stolen CFO ECDSA owner key tries to rotate/hijack treasury WITHOUT ML-DSA-65
     const pqcNonce = await client.readContract({
       address: treasuryAddr,
       abi: qlearHybridTreasuryAbi,
@@ -1054,16 +1070,17 @@ export default function OverviewTheatrePage() {
     appendEntry({
       act: 3,
       title:
-        "Act 3c · Q-Day Key-Theft Drill: Stolen CFO ECDSA Signature Rejected by MissingMLDSA65QuantumSeal",
+        "Scenario 03c · Stolen CFO ECDSA Key Blocked by MissingMLDSA65QuantumSeal",
       statusPill: "Quantum Seal Active",
-      detail: `Attacker supplied a cryptographically valid ECDSA signature from CFO key ${shortHex(cfoAcct.address, 6, 4)} without the 3,309-byte ML-DSA-65 proof. Contract reverted deterministically with ${theftJson.errorName ?? "MissingMLDSA65QuantumSeal"} (0.00 tUSD8 drained).`,
+      moneyImpact: "0.00 tUSD8 Lost",
+      moneyTone: "crimson",
+      detail: `Attacker signed with stolen ECDSA owner key ${shortHex(cfoAcct.address, 6, 4)} without the 3,309-byte ML-DSA-65 proof. Vault rejected takeover with ${theftJson.errorName ?? "MissingMLDSA65QuantumSeal"}.`,
       txHash: theftJson.minedRevertHash ?? undefined,
       blockNumber: theftJson.blockNumber ?? undefined,
       gasUsed: theftJson.gasUsed ?? undefined,
       isErrorProof: true,
     });
 
-    // 4. Legitimate CFO signs Hybrid ECDSA + NIST FIPS 204 ML-DSA-65 -> rotates compromised ECDSA key in-place!
     const rotateDigest = await client.readContract({
       address: treasuryAddr,
       abi: qlearHybridTreasuryAbi,
@@ -1121,9 +1138,11 @@ export default function OverviewTheatrePage() {
     appendEntry({
       act: 3,
       title:
-        "Act 3d · Hybrid ECDSA + FIPS 204 ML-DSA-65 Verified On-Chain -> Compromised Key Rotated In-Place",
+        "Scenario 03d · Hybrid ECDSA + ML-DSA-65 Seal Replaced Compromised Key In-Place",
       statusPill: "Quantum Seal Active",
-      detail: `Verified 1,952-byte ML-DSA-65 public key & 3,309-byte lattice signature on-chain. Treasury owner rotated in-place from ${shortHex(bundle.cfoOwner.address, 6, 4)} to ${shortHex(bundle.rotatedOwner.address, 6, 4)} without moving treasury balances.`,
+      moneyImpact: "Vault Owner Rotated",
+      moneyTone: "gold",
+      detail: `Verified 3,309-byte ML-DSA-65 signature on-chain and rotated vault owner from ${shortHex(bundle.cfoOwner.address, 6, 4)} to ${shortHex(bundle.rotatedOwner.address, 6, 4)} without moving vault funds.`,
       txHash: rotJson.hash,
       blockNumber: rotJson.blockNumber,
       gasUsed: rotJson.gasUsed,
@@ -1137,6 +1156,7 @@ export default function OverviewTheatrePage() {
     setBusyAct(target);
     if (target === "all") {
       setEntries([]);
+      setExpandedWireIds({});
     }
     try {
       if (target === "all") {
@@ -1167,8 +1187,8 @@ export default function OverviewTheatrePage() {
 
   return (
     <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
-      {/* Asymmetric Editorial Hero + Archival Bone-Parchment Clearing Voucher */}
-      <section className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+      {/* Hero + 3-Stage Money-Flow Strip + Archival Vault Reserve Voucher */}
+      <section className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         <div className="console-chassis relative flex flex-col justify-between overflow-hidden p-5 md:p-7 lg:col-span-8">
           <div
             aria-hidden="true"
@@ -1177,47 +1197,102 @@ export default function OverviewTheatrePage() {
 
           <div>
             <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="rounded bg-[#f2af29] px-2.5 py-0.5 font-mono text-xs font-bold text-[#000000]">
+                01 · PAY &amp; VERIFY
+              </span>
               <StatusPill status="Quantum Seal Active" />
               <StatusPill status="Abelian ZK-Verified" />
-              <span className="mono text-[11px] font-medium text-[#e0e0ce]/60">
-                ERC-6551 · ERC-8004 · EIP-3009 · NIST FIPS 204 ML-DSA-65
-              </span>
             </div>
 
-            <h1 className="font-display text-3xl leading-[1.16] font-normal tracking-tight text-[#e0e0ce] md:text-4xl">
+            <h1 className="font-display text-3xl leading-[1.14] font-extrabold tracking-[-0.03em] text-[#e0e0ce] md:text-[42px]">
+              Hold AI &amp; vendor payments in escrow. Settle only when
+              delivery{" "}
               <AnnotatedText variant="underline" color="text-[#f2af29]">
-                Programmable SLA Clearinghouse
-              </AnnotatedText>{" "}
-              &amp; Hybrid Post-Quantum Treasury for tUSD8
+                checks out.
+              </AnnotatedText>
             </h1>
 
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#e0e0ce]/78">
-              Qlear replaces irreversible stablecoin transfers on QDay Aevum by
-              locking 6-decimal{" "}
+            <p className="mt-4 max-w-[60ch] text-[15.5px] leading-relaxed text-[#e0e0ce]/82">
+              Instead of sending irreversible stablecoin transfers to APIs or AI
+              agents, Qlear locks each{" "}
               <code className="rounded border border-[#e0e0ce]/18 bg-[#000000] px-1.5 py-0.5 text-xs text-[#f2af29]">
                 tUSD8
               </code>{" "}
-              inside self-custodying{" "}
+              payment inside its own{" "}
               <code className="rounded border border-[#e0e0ce]/18 bg-[#000000] px-1.5 py-0.5 text-xs text-[#f2af29]">
                 ERC-6551
               </code>{" "}
-              SLA Clearing Notes and executing instant vendor settlement or
-              automatic on-chain chargeback refunds via{" "}
+              escrow note and verifies the response automatically. Passing
+              deliveries pay the vendor immediately; broken responses refund
+              100% to your vault on-chain, and root vault keys stay locked
+              behind a 3,309-byte{" "}
               <code className="rounded border border-[#e0e0ce]/18 bg-[#000000] px-1.5 py-0.5 text-xs text-[#f2af29]">
-                ERC-8004
-              </code>{" "}
-              validation scores. Edge agent sessions run gaslessly with a
-              3-strike self-locking tripwire, while root unfreezes, ceiling
-              changes, and compromised ECDSA key rotations require an on-chain
-              verified{" "}
-              <code className="rounded border border-[#e0e0ce]/18 bg-[#000000] px-1.5 py-0.5 text-xs text-[#f2af29]">
-                ML-DSA-65
+                NIST ML-DSA-65
               </code>{" "}
               signature.
             </p>
+
+            {/* 3-Stage Money Flow Strip */}
+            <div
+              aria-label="How every payment clears"
+              className="mt-5 grid grid-cols-1 gap-2.5 md:grid-cols-3"
+            >
+              <div className="rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-[#f2af29]">
+                    STEP 1
+                  </span>
+                  <ArrowRight
+                    size={13}
+                    className="hidden text-[#e0e0ce]/45 md:inline"
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="mt-1 font-sans text-sm font-bold text-[#e0e0ce]">
+                  Lock tUSD8 in Note Vault
+                </div>
+                <p className="mt-0.5 text-xs text-[#e0e0ce]/68">
+                  Funds sit in a dedicated ERC-6551 escrow vault, not the
+                  vendor&apos;s wallet.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-[#f2af29]">
+                    STEP 2
+                  </span>
+                  <ArrowRight
+                    size={13}
+                    className="hidden text-[#e0e0ce]/45 md:inline"
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="mt-1 font-sans text-sm font-bold text-[#e0e0ce]">
+                  Auto-Verify API Delivery
+                </div>
+                <p className="mt-0.5 text-xs text-[#e0e0ce]/68">
+                  ERC-8004 scores JSON schema &amp; latency deterministically
+                  on-chain.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-3.5">
+                <div className="font-mono text-xs font-bold text-[#f2af29]">
+                  STEP 3
+                </div>
+                <div className="mt-1 font-sans text-sm font-bold text-[#e0e0ce]">
+                  Instant Payout or 100% Refund
+                </div>
+                <p className="mt-0.5 text-xs text-[#e0e0ce]/68">
+                  Vendor gets paid on valid delivery; your vault is refunded on
+                  breach.
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-4 border-t border-[#e0e0ce]/14 pt-5">
+          <div className="mt-6 flex flex-col gap-3.5 border-t border-[#e0e0ce]/14 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <CinderLatchButton
                 disabled={!keysReady || Boolean(busyAct)}
@@ -1226,27 +1301,31 @@ export default function OverviewTheatrePage() {
                 <ShieldIcon size={16} className="text-[#f2af29]" />
                 <span>
                   {busyAct === "all"
-                    ? "Executing 3-Act Live Clearing Run..."
+                    ? "Running Full 3-Step Clearing Demo..."
                     : canRelayWrite
-                      ? `Run All 3 Acts Live (${net.shortLabel})`
-                      : "Run 3-Act RPC & PQC Verification"}
+                      ? "Run Full 3-Step Live Demo"
+                      : "Run 3-Step RPC & PQC Demo"}
                 </span>
               </CinderLatchButton>
 
-              <span className="mono text-xs text-[#e0e0ce]/65">
-                Zero browser extension or faucet gas required.
+              <span className="font-sans text-xs text-[#e0e0ce]/72">
+                No wallet extension required — runs immediately with an
+                in-browser session key.
               </span>
             </div>
 
             {!canRelayWrite && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e0e0ce]/18 bg-[#000000] px-4 py-3 text-xs text-[#e0e0ce]/80">
-                <div>
-                  <strong className="text-[#f2af29]">Execution Mode:</strong>{" "}
-                  {relayStatus.reason ??
-                    `Contracts on ${net.shortLabel} are in Read-Only RPC Inspection mode.`}{" "}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e0e0ce]/18 bg-[#000000] px-4 py-3 text-xs text-[#e0e0ce]/82">
+                <div className="max-w-[65ch]">
+                  <strong className="text-[#f2af29]">
+                    Live Testnet Preview:
+                  </strong>{" "}
+                  Inspecting verified Chain 44005 contracts and running real
+                  HTTP x402 quotes plus live on-chain ML-DSA-65 signature
+                  checks.{" "}
                   {telemetry.forkReachable && net.key !== "fork"
-                    ? "Local Aevum Shanghai Fork (440050) is online and ready for full mined transaction execution."
-                    : "HTTP x402 quotes, prompt-injection quarantine, and live Chain 44005 ML-DSA-65 eth_call verification remain active."}
+                    ? "Switch to Local Sandbox (440050) to mine full live escrow, refund, and key-rotation transactions."
+                    : "Connect a funded wallet or start Local Sandbox (440050) to mine new escrow transactions."}
                 </div>
                 {telemetry.forkReachable && net.key !== "fork" && (
                   <InsetButton
@@ -1254,7 +1333,7 @@ export default function OverviewTheatrePage() {
                     size="sm"
                     onClick={() => void selectNetwork("fork")}
                   >
-                    Switch to Local Fork 440050
+                    Switch to Local Sandbox
                   </InsetButton>
                 )}
               </div>
@@ -1262,48 +1341,58 @@ export default function OverviewTheatrePage() {
           </div>
         </div>
 
-        {/* Archival Bone-Parchment Clearing Plane Voucher */}
-        <div className="flex flex-col justify-between lg:col-span-4">
+        {/* Right: Archival Bone-Parchment Voucher with Oversized 32px Azeret Mono Vault Reserve */}
+        <div className="lg:col-span-4">
           <ThermalReceiptCard
-            storeName="QLEAR CLEARING PLANE"
-            storeAddress={`${net.label} · Chain ${net.chain.id}`}
+            storeName="QLEAR VAULT VOUCHER"
+            storeAddress={
+              net.key === "fork"
+                ? "Local Sandbox · Chain 440050"
+                : "QDay Aevum Testnet · Chain 44005"
+            }
             orderId={
               sessionTreasury
-                ? `TREASURY ${shortHex(sessionTreasury, 6, 4)}`
-                : "PROVISIONS ON RUN"
+                ? `VAULT ${shortHex(sessionTreasury, 6, 4)}`
+                : "AUTO-PROVISIONS ON RUN"
             }
             date={
               telemetry.verifiedBatch !== null
                 ? `BATCH #${telemetry.verifiedBatch.toLocaleString("en-US")}`
                 : "SHANGHAI EVM"
             }
+            heroKpiLabel="Vault Reserve (6-Dec tUSD8)"
+            heroKpiValue={
+              treasurySnap
+                ? `${formatTusd8(treasurySnap.balanceRaw)} tUSD8`
+                : "—"
+            }
             stampBadge={
               treasurySnap?.lockedOut
                 ? "AGENT LOCKED (3/3)"
-                : "QUANTUM SEAL ARMED"
+                : "QUANTUM SEAL ACTIVE"
             }
             stampTone={treasurySnap?.lockedOut ? "crimson" : "settled"}
             items={[
               {
-                name: "SLA Note Registry",
+                name: "Escrow Note Contract",
                 price: deployments.slaNote
                   ? shortHex(deployments.slaNote, 6, 4)
                   : "Unset",
               },
               {
-                name: "ERC-8004 CoP Triad",
+                name: "ERC-8004 Verifier",
                 price: deployments.erc8004Registry
                   ? shortHex(deployments.erc8004Registry, 6, 4)
                   : "Unset",
               },
               {
-                name: "Agent Tripwire",
+                name: "AI Agent Guardrail",
                 price: treasurySnap
                   ? `${treasurySnap.strikes}/3 ${treasurySnap.lockedOut ? "LOCKED" : "ACTIVE"}`
                   : "0/3 ARMED",
               },
               {
-                name: "PQC Nonce",
+                name: "Quantum Seal Nonce",
                 price: treasurySnap
                   ? `#${treasurySnap.pqcNonce.toString()}`
                   : "#0",
@@ -1311,28 +1400,24 @@ export default function OverviewTheatrePage() {
             ]}
             subtotalLabel="Settlement Asset"
             subtotal="tUSD8 (6 Decimals)"
-            taxLabel="Clearing Fee"
-            tax="25 bps (0.25%)"
-            totalLabel="TREASURY RESERVE"
-            total={
-              treasurySnap
-                ? `${formatTusd8(treasurySnap.balanceRaw)} tUSD8`
-                : "—"
-            }
+            taxLabel="Clearing Fee (on Payout)"
+            tax="25 bps (0% on Refund)"
+            totalLabel="REFUND PROTECTION"
+            total="100% On-Chain"
             footer={
-              <div className="flex flex-wrap items-center gap-2 font-sans text-xs font-semibold">
+              <div className="flex flex-wrap items-center gap-2 font-sans text-xs font-bold">
                 <Link
                   href="/notes"
                   className="text-[#000000] underline decoration-[#000000]/50 underline-offset-2 hover:decoration-[#000000]"
                 >
-                  ERC-6551 Notes -&gt;
+                  02 · Invoices -&gt;
                 </Link>
                 <span className="text-[#474747]">·</span>
                 <Link
                   href="/treasury"
                   className="text-[#000000] underline decoration-[#000000]/50 underline-offset-2 hover:decoration-[#000000]"
                 >
-                  Mandates &amp; Brake -&gt;
+                  03 · Vault Rules -&gt;
                 </Link>
               </div>
             }
@@ -1340,152 +1425,12 @@ export default function OverviewTheatrePage() {
         </div>
       </section>
 
-      {/* In-Browser Ephemeral Session & NIST FIPS 204 ML-DSA-65 Keypair Chassis */}
+      {/* 3 Numbered Human-Readable Scenarios (What Happens + Money Outcome) */}
       <section
-        aria-label="In-browser cryptographic session keys"
-        className="console-chassis p-5 md:p-6"
+        aria-label="Interactive escrow and vault scenarios"
+        className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-3"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e0e0ce]/14 pb-4">
-          <div>
-            <h2 className="font-display text-2xl font-normal text-[#e0e0ce]">
-              In-Browser Ephemeral Session &amp; NIST FIPS 204 ML-DSA-65 Root
-              Keypair
-            </h2>
-            <p className="mt-0.5 text-xs text-[#e0e0ce]/65">
-              Generated client-side via{" "}
-              <code className="mono text-[#f2af29]">@noble/post-quantum</code> (
-              <code className="mono text-[#e0e0ce]">@qlear/sdk/pqc</code>).
-              Private keys never leave browser memory.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <InsetButton
-              variant="gold"
-              size="sm"
-              disabled={!keysReady || Boolean(busyAct)}
-              onClick={() => void handleLivePqcProbe()}
-            >
-              {busyAct === "pqc"
-                ? "Verifying on EVM..."
-                : "Test ML-DSA-65 on RPC"}
-            </InsetButton>
-            <InsetButton
-              variant="obsidian"
-              size="sm"
-              disabled={!keysReady || Boolean(busyAct)}
-              onClick={() => {
-                regenerateKeys();
-                setPqcLiveProbe(null);
-                setTreasurySnap(null);
-              }}
-              title="Generate new ephemeral ECDSA and ML-DSA-65 keys"
-            >
-              <RefreshIcon size={13} />
-              <span>Rotate Seed</span>
-            </InsetButton>
-          </div>
-        </div>
-
-        {bundle ? (
-          <dl className="mt-4 grid grid-cols-1 gap-3 text-xs md:grid-cols-2 lg:grid-cols-4">
-            <div className="console-track flex flex-col justify-between gap-2 p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[#e0e0ce]/60">
-                  Agent Session Key (ECDSA)
-                </dt>
-                <CopyButton
-                  value={bundle.agentSession.address}
-                  label="Copy"
-                  className="min-h-7 px-2 py-1 text-[11px]"
-                />
-              </div>
-              <dd className="mono font-semibold text-[#e0e0ce] break-all tabular-nums">
-                {shortHex(bundle.agentSession.address, 10, 8)}
-              </dd>
-            </div>
-
-            <div className="console-track flex flex-col justify-between gap-2 p-3.5">
-              <dt className="text-[#e0e0ce]/60">
-                CFO Owner -&gt; Standby Replacement
-              </dt>
-              <dd className="mono font-semibold text-[#e0e0ce] tabular-nums">
-                {shortHex(bundle.cfoOwner.address, 8, 5)} -&gt;{" "}
-                <span className="text-[#f2af29]">
-                  {shortHex(bundle.rotatedOwner.address, 8, 5)}
-                </span>
-              </dd>
-            </div>
-
-            <div className="console-track flex flex-col justify-between gap-2 p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[#e0e0ce]/60">
-                  ML-DSA-65 Key Hash (<code className="mono">keccak256</code>)
-                </dt>
-                <CopyButton
-                  value={bundle.pqc.publicKeyHash}
-                  label="Copy"
-                  className="min-h-7 px-2 py-1 text-[11px]"
-                />
-              </div>
-              <dd className="mono font-semibold text-[#f2af29] break-all tabular-nums">
-                {shortHex(bundle.pqc.publicKeyHash, 12, 8)}
-              </dd>
-            </div>
-
-            <div className="console-track flex flex-col justify-between gap-2 p-3.5">
-              <dt className="text-[#e0e0ce]/60">
-                FIPS 204 Lattice Parameter Sizes
-              </dt>
-              <dd className="mono font-semibold text-[#e0e0ce] tabular-nums">
-                pk: 1,952 B · sk: 4,032 B · sig: 3,309 B
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <div className="py-6 text-xs text-[#e0e0ce]/60">
-            Deriving 1,952-byte ML-DSA-65 lattice keypair...
-          </div>
-        )}
-
-        {pqcLiveProbe && (
-          <div
-            role="status"
-            className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs ${
-              pqcLiveProbe.valid
-                ? "border-[#f2af29]/60 bg-[#000000] text-[#e0e0ce]"
-                : "border-[#ad343e] bg-[#ad343e]/25 text-[#e0e0ce]"
-            }`}
-          >
-            <span>
-              <strong className="text-[#f2af29]">
-                Live EVM Staticcall (
-                {shortHex(pqcLiveProbe.verifierAddress, 8, 6)}):
-              </strong>{" "}
-              {pqcLiveProbe.valid
-                ? `Verified 3,309-byte ML-DSA-65 signature -> 0x00..01 (true) in ${pqcLiveProbe.elapsedMs}ms`
-                : `Returned false (${pqcLiveProbe.error ?? "0x00..00"})`}
-            </span>
-            {explorerAddressUrl(pqcLiveProbe.verifierAddress, 44005) && (
-              <a
-                href={explorerAddressUrl(pqcLiveProbe.verifierAddress, 44005)!}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-[#f2af29] underline"
-              >
-                Verifier Contract <ExternalLinkIcon size={11} />
-              </a>
-            )}
-          </div>
-        )}
-      </section>
-
-      {/* 3-Act Operational Bento Cards */}
-      <section
-        aria-label="Three-act clearing and security scenarios"
-        className="grid grid-cols-1 gap-5 md:grid-cols-3"
-      >
-        {/* Act 1 */}
+        {/* Scenario 01 */}
         <div className="console-chassis relative flex flex-col justify-between overflow-hidden p-5">
           <div
             aria-hidden="true"
@@ -1493,26 +1438,30 @@ export default function OverviewTheatrePage() {
           />
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="mono text-[11px] font-bold tracking-wider text-[#f2af29] uppercase">
-                Act 1 · Settlement
+              <span className="rounded bg-[#f2af29] px-2 py-0.5 font-mono text-xs font-bold text-[#000000]">
+                SCENARIO 01
               </span>
               <StatusPill status="Validated & Settled" />
             </div>
-            <h3 className="mt-2.5 font-display text-2xl leading-snug font-normal text-[#e0e0ce]">
-              Verified x402 Checkout &amp; Instant Settlement
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-[#e0e0ce]/74">
-              Agent requests{" "}
-              <code className="mono text-[#e0e0ce]">
-                /api/x402/market-intel
-              </code>{" "}
-              (HTTP 402 · <strong className="mono text-[#f2af29]">0.05 tUSD8</strong>),
-              verifies <code className="mono text-[#e0e0ce]">alpha-data.qday</code>{" "}
-              via ERC-8004 CoP, locks funds in an ERC-6551 SLA Note Vault,
-              validates schema at{" "}
-              <strong className="mono text-[#f2af29]">100/100</strong>, and
-              settles principal to vendor.
+            <h2 className="mt-3 font-sans text-[19px] leading-snug font-bold text-[#e0e0ce]">
+              Verified Delivery → Instant Payout
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#e0e0ce]/76">
+              <strong className="text-[#e0e0ce]">What happens:</strong> Your AI
+              agent buys market data (<code className="mono">0.05 tUSD8</code>),
+              confirms verified vendor{" "}
+              <code className="mono text-[#f2af29]">alpha-data.qday</code>,
+              locks funds in an escrow note, and checks the returned JSON
+              on-chain.
             </p>
+            <div className="mt-3.5 rounded-lg border border-[#f2af29]/45 bg-[#000000] p-3 text-xs">
+              <span className="font-mono font-bold text-[#f2af29]">
+                Money outcome:
+              </span>{" "}
+              <span className="text-[#e0e0ce]">
+                0.05 tUSD8 released to vendor after 100/100 schema check.
+              </span>
+            </div>
           </div>
           <InsetButton
             variant="obsidian"
@@ -1521,11 +1470,11 @@ export default function OverviewTheatrePage() {
             onClick={() => void handleRunTheatre(1)}
             className="mt-5 w-full"
           >
-            {busyAct === 1 ? "Running Act 1..." : "Run Act 1 Step"}
+            {busyAct === 1 ? "Running Scenario 01..." : "Run Scenario 01"}
           </InsetButton>
         </div>
 
-        {/* Act 2 */}
+        {/* Scenario 02 */}
         <div className="console-chassis relative flex flex-col justify-between overflow-hidden p-5">
           <div
             aria-hidden="true"
@@ -1533,30 +1482,28 @@ export default function OverviewTheatrePage() {
           />
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="mono rounded bg-[#ad343e] px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e0e0ce] uppercase">
-                Act 2 · Buyer Recourse
+              <span className="rounded bg-[#ad343e] px-2 py-0.5 font-mono text-xs font-bold text-[#e0e0ce]">
+                SCENARIO 02
               </span>
               <StatusPill status="Auto-Chargeback Refunded" />
             </div>
-            <h3 className="mt-2.5 font-display text-2xl leading-snug font-normal text-[#e0e0ce]">
-              Faulty Vendor Breach &amp; On-Chain Chargeback
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-[#e0e0ce]/74">
-              Agent locks <strong className="mono text-[#e0e0ce]">0.08 tUSD8</strong>{" "}
-              for{" "}
-              <code className="mono text-[#e0e0ce]">
-                /api/x402/faulty-inference
-              </code>
-              . Vendor returns truncated JSON failing{" "}
-              <code className="mono text-[#e0e0ce]">schemaHash</code>. ERC-8004
-              scores{" "}
-              <strong className="mono text-[#f2af29]">
-                12/100 (SchemaMismatch)
-              </strong>{" "}
-              and refunds{" "}
-              <strong className="mono text-[#e0e0ce]">0.08 tUSD8</strong> from
-              the Note Vault back to Treasury.
+            <h2 className="mt-3 font-sans text-[19px] leading-snug font-bold text-[#e0e0ce]">
+              Broken Delivery → Automatic Refund
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#e0e0ce]/76">
+              <strong className="text-[#e0e0ce]">What happens:</strong> Agent
+              locks <code className="mono">0.08 tUSD8</code> for an inference
+              call, but the vendor returns corrupted, truncated JSON failing the
+              promised schema hash (<code className="mono">12/100</code>).
             </p>
+            <div className="mt-3.5 rounded-lg border border-[#ad343e] bg-[#000000] p-3 text-xs">
+              <span className="font-mono font-bold text-[#f2af29]">
+                Money outcome:
+              </span>{" "}
+              <span className="text-[#e0e0ce]">
+                0.08 tUSD8 refunded 100% from Note Vault back to your Vault.
+              </span>
+            </div>
           </div>
           <InsetButton
             variant="obsidian"
@@ -1565,39 +1512,46 @@ export default function OverviewTheatrePage() {
             onClick={() => void handleRunTheatre(2)}
             className="mt-5 w-full"
           >
-            {busyAct === 2 ? "Running Act 2..." : "Run Act 2 Step"}
+            {busyAct === 2 ? "Running Scenario 02..." : "Run Scenario 02"}
           </InsetButton>
         </div>
 
-        {/* Act 3 */}
+        {/* Scenario 03 */}
         <div className="console-chassis relative flex flex-col justify-between overflow-hidden p-5">
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
-          />
+            className="absolute inset-x-0 top-0 flex h-[2px]"
+          >
+            <span className="w-1/2 bg-[#ad343e]" />
+            <span className="w-1/2 bg-[#f2af29]" />
+          </div>
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="mono text-[11px] font-bold tracking-wider text-[#f2af29] uppercase">
-                Act 3 · PQC Defense
+              <span className="rounded border border-[#f2af29] bg-[#000000] px-2 py-0.5 font-mono text-xs font-bold text-[#f2af29]">
+                SCENARIO 03
               </span>
               <StatusPill status="Agent Locked Out (3/3 Strikes)" />
             </div>
-            <h3 className="mt-2.5 font-display text-2xl leading-snug font-normal text-[#e0e0ce]">
-              3-Strike Lockout &amp; Q-Day Key-Theft Drill
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-[#e0e0ce]/74">
-              Poisoned prompt attempts{" "}
-              <strong className="mono text-[#e0e0ce]">4.50 tUSD8</strong> drain
-              to <code className="mono text-[#e0e0ce]">0xdEAD...bEEF</code> -&gt;
-              blocked &amp; locked at 3/3 strikes. Stolen CFO ECDSA key reverts
-              with{" "}
-              <code className="mono text-[#f2af29]">
-                MissingMLDSA65QuantumSeal
-              </code>
-              ; hybrid{" "}
-              <code className="mono text-[#e0e0ce]">ECDSA + ML-DSA-65</code>{" "}
-              rotates owner key in-place.
+            <h2 className="mt-3 font-sans text-[19px] leading-snug font-bold text-[#e0e0ce]">
+              Hijacked Agent &amp; Stolen Key → Vault Protected
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#e0e0ce]/76">
+              <strong className="text-[#e0e0ce]">What happens:</strong> A
+              poisoned prompt tries to drain{" "}
+              <code className="mono">4.50 tUSD8</code> to{" "}
+              <code className="mono">0xdEAD...bEEF</code> (auto-locked at 3
+              strikes), then a stolen CFO ECDSA key tries to take over the
+              vault.
             </p>
+            <div className="mt-3.5 rounded-lg border border-[#f2af29]/45 bg-[#000000] p-3 text-xs">
+              <span className="font-mono font-bold text-[#f2af29]">
+                Money outcome:
+              </span>{" "}
+              <span className="text-[#e0e0ce]">
+                0.00 tUSD8 lost; stolen ECDSA key blocked without ML-DSA-65
+                seal.
+              </span>
+            </div>
           </div>
           <InsetButton
             variant="obsidian"
@@ -1606,7 +1560,7 @@ export default function OverviewTheatrePage() {
             onClick={() => void handleRunTheatre(3)}
             className="mt-5 w-full"
           >
-            {busyAct === 3 ? "Running Act 3..." : "Run Act 3 Step"}
+            {busyAct === 3 ? "Running Scenario 03..." : "Run Scenario 03"}
           </InsetButton>
         </div>
       </section>
@@ -1620,17 +1574,20 @@ export default function OverviewTheatrePage() {
         </div>
       )}
 
-      {/* Live Execution Audit Ledger (Obsidian Terminal Console) */}
+      {/* Live Execution Activity Log */}
       <section aria-label="Live execution audit log">
         <TerminalLogCard
-          title={`qlear-execution-ledger — ${net.shortLabel} (${net.hexChainId})`}
-          status={`${entries.length} recorded execution events · Every tx hash, block, gas figure, and HTTP x402 payload comes directly from RPC/API`}
+          title={`qlear-activity-log — ${net.key === "fork" ? "Local Sandbox (440050)" : "Live Testnet (44005)"}`}
+          status={`${entries.length} verified steps · Every transaction hash, gas cost, and API payload comes directly from live RPC & HTTP x402`}
           headerRight={
             entries.length > 0 ? (
               <InsetButton
                 variant="obsidian"
                 size="sm"
-                onClick={() => setEntries([])}
+                onClick={() => {
+                  setEntries([]);
+                  setExpandedWireIds({});
+                }}
                 className="min-h-7 px-2.5 py-1 text-[11px]"
               >
                 Clear Log
@@ -1639,12 +1596,16 @@ export default function OverviewTheatrePage() {
           }
         >
           {entries.length === 0 ? (
-            <div className="py-8 text-center font-sans text-xs text-[#e0e0ce]/65">
+            <div className="py-8 text-center font-sans text-sm text-[#e0e0ce]/70">
               Click{" "}
-              <strong className="text-[#f2af29]">Run All 3 Acts Live</strong>{" "}
-              above (or run Acts 1, 2, 3 individually) to record live HTTP x402
-              quotes, ERC-6551 vault escrows, ERC-8004 chargeback proofs, and
-              ML-DSA-65 key rotation receipts.
+              <strong className="text-[#f2af29]">
+                {canRelayWrite
+                  ? "Run Full 3-Step Live Demo"
+                  : "Run 3-Step RPC & PQC Demo"}
+              </strong>{" "}
+              above (or run Scenario 01, 02, or 03 individually) to watch live
+              escrow locking, automatic refund protection, and post-quantum key
+              rotation step by step.
             </div>
           ) : (
             <ol
@@ -1655,6 +1616,7 @@ export default function OverviewTheatrePage() {
                 const txLink = item.txHash
                   ? explorerTxUrl(item.txHash, net.chain.id)
                   : null;
+                const wireOpen = Boolean(expandedWireIds[item.id]);
                 return (
                   <li key={item.id} className="py-4 first:pt-1 last:pb-1">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1672,21 +1634,40 @@ export default function OverviewTheatrePage() {
                             <CheckIcon size={13} />
                           )}
                         </span>
-                        <span className="text-sm font-semibold text-[#e0e0ce]">
+                        <span className="text-sm font-bold text-[#e0e0ce]">
                           {item.title}
                         </span>
                       </div>
-                      {item.statusPill && (
-                        <StatusPill status={item.statusPill} />
-                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.moneyImpact && (
+                          <span
+                            className={`rounded px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                              item.moneyTone === "gold"
+                                ? "bg-[#f2af29] text-[#000000]"
+                                : item.moneyTone === "crimson"
+                                  ? "bg-[#ad343e] text-[#e0e0ce]"
+                                  : "border border-[#e0e0ce]/24 bg-[#141414] text-[#e0e0ce]"
+                            }`}
+                          >
+                            {item.moneyImpact}
+                          </span>
+                        )}
+                        {item.statusPill && (
+                          <StatusPill status={item.statusPill} />
+                        )}
+                      </div>
                     </div>
 
-                    <p className="mt-1.5 pl-8 text-xs leading-relaxed text-[#e0e0ce]/76">
+                    <p className="mt-1.5 pl-8 text-xs leading-relaxed text-[#e0e0ce]/78">
                       {item.detail}
                     </p>
 
-                    {(item.txHash || item.blockNumber || item.gasUsed) && (
-                      <div className="mono mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 pl-8 text-xs text-[#e0e0ce]/65 tabular-nums">
+                    {(item.txHash ||
+                      item.blockNumber ||
+                      item.gasUsed ||
+                      item.wireSample) && (
+                      <div className="mono mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-8 text-xs text-[#e0e0ce]/68 tabular-nums">
                         {item.txHash && (
                           <span>
                             tx:{" "}
@@ -1702,8 +1683,8 @@ export default function OverviewTheatrePage() {
                               </a>
                             ) : (
                               <strong
-                                className="text-[#e0e0ce] break-all"
                                 title={item.txHash}
+                                className="break-all text-[#e0e0ce]"
                               >
                                 {shortHex(item.txHash, 10, 8)}
                               </strong>
@@ -1726,10 +1707,22 @@ export default function OverviewTheatrePage() {
                             </strong>
                           </span>
                         )}
+                        {item.wireSample && (
+                          <button
+                            type="button"
+                            onClick={() => toggleWirePayload(item.id)}
+                            aria-expanded={wireOpen}
+                            className="cursor-pointer rounded border border-[#e0e0ce]/20 bg-[#141414] px-2 py-0.5 font-sans text-[11px] font-semibold text-[#f2af29] hover:border-[#f2af29]"
+                          >
+                            {wireOpen
+                              ? "Hide Wire JSON ▴"
+                              : "Inspect Wire JSON ▾"}
+                          </button>
+                        )}
                       </div>
                     )}
 
-                    {item.wireSample && (
+                    {item.wireSample && wireOpen && (
                       <div className="mt-2.5 pl-8">
                         <pre className="m-0 overflow-x-auto rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-3 font-mono text-xs text-[#e0e0ce]">
                           {item.wireSample}
@@ -1743,6 +1736,176 @@ export default function OverviewTheatrePage() {
           )}
         </TerminalLogCard>
       </section>
+
+      {/* Progressive Disclosure: Collapsed-by-Default Browser Session & ML-DSA-65 Keypair Drawer */}
+      <section
+        aria-label="In-browser cryptographic session keys"
+        className="console-chassis overflow-hidden"
+      >
+        <button
+          type="button"
+          onClick={() => setShowKeyDrawer((v) => !v)}
+          aria-expanded={showKeyDrawer}
+          className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[#1f1f1f]/60"
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-sans text-sm font-bold text-[#e0e0ce]">
+              Inspect Browser Session Keys &amp; 3,309-Byte ML-DSA-65 Proof
+            </span>
+            <span className="rounded border border-[#f2af29]/45 bg-[#000000] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#f2af29]">
+              {bundle ? "1,952B pk · 3,309B sig Ready" : "Initializing..."}
+            </span>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#f2af29]">
+            <span>{showKeyDrawer ? "Hide" : "Expand"}</span>
+            <ChevronDown
+              size={15}
+              className={`transition-transform duration-200 motion-reduce:transition-none ${
+                showKeyDrawer ? "rotate-180" : ""
+              }`}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+
+        {showKeyDrawer && (
+          <div className="border-t border-[#e0e0ce]/14 px-5 py-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+              <p className="max-w-[60ch] text-xs text-[#e0e0ce]/72">
+                Generated locally in your browser using{" "}
+                <code className="mono text-[#f2af29]">@noble/post-quantum</code>{" "}
+                (<code className="mono text-[#e0e0ce]">@qlear/sdk/pqc</code>).
+                Private keys never leave browser memory.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <InsetButton
+                  variant="gold"
+                  size="sm"
+                  disabled={!keysReady || Boolean(busyAct)}
+                  onClick={() => void handleLivePqcProbe()}
+                >
+                  {busyAct === "pqc"
+                    ? "Verifying on EVM..."
+                    : "Test ML-DSA-65 on RPC"}
+                </InsetButton>
+                <InsetButton
+                  variant="obsidian"
+                  size="sm"
+                  disabled={!keysReady || Boolean(busyAct)}
+                  onClick={() => {
+                    regenerateKeys();
+                    setPqcLiveProbe(null);
+                    setTreasurySnap(null);
+                  }}
+                >
+                  <RefreshIcon size={13} />
+                  <span>Rotate Seed</span>
+                </InsetButton>
+              </div>
+            </div>
+
+            {bundle && (
+              <dl className="grid grid-cols-1 gap-3 text-xs md:grid-cols-2 lg:grid-cols-4">
+                <div className="console-track flex flex-col justify-between gap-2 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[#e0e0ce]/60">
+                      AI Agent Session Key (ECDSA)
+                    </dt>
+                    <CopyButton
+                      value={bundle.agentSession.address}
+                      label="Copy"
+                      className="min-h-7 px-2 py-1 text-[11px]"
+                    />
+                  </div>
+                  <dd className="mono font-semibold break-all text-[#e0e0ce] tabular-nums">
+                    {shortHex(bundle.agentSession.address, 10, 8)}
+                  </dd>
+                </div>
+
+                <div className="console-track flex flex-col justify-between gap-2 p-3.5">
+                  <dt className="text-[#e0e0ce]/60">
+                    Vault Owner → Standby Replacement
+                  </dt>
+                  <dd className="mono font-semibold text-[#e0e0ce] tabular-nums">
+                    {shortHex(bundle.cfoOwner.address, 8, 5)} →{" "}
+                    <span className="text-[#f2af29]">
+                      {shortHex(bundle.rotatedOwner.address, 8, 5)}
+                    </span>
+                  </dd>
+                </div>
+
+                <div className="console-track flex flex-col justify-between gap-2 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[#e0e0ce]/60">
+                      ML-DSA-65 Key Hash (<code className="mono">keccak256</code>)
+                    </dt>
+                    <CopyButton
+                      value={bundle.pqc.publicKeyHash}
+                      label="Copy"
+                      className="min-h-7 px-2 py-1 text-[11px]"
+                    />
+                  </div>
+                  <dd className="mono font-semibold break-all text-[#f2af29] tabular-nums">
+                    {shortHex(bundle.pqc.publicKeyHash, 12, 8)}
+                  </dd>
+                </div>
+
+                <div className="console-track flex flex-col justify-between gap-2 p-3.5">
+                  <dt className="text-[#e0e0ce]/60">
+                    NIST FIPS 204 Lattice Sizes
+                  </dt>
+                  <dd className="mono font-semibold text-[#e0e0ce] tabular-nums">
+                    pk: 1,952 B · sk: 4,032 B · sig: 3,309 B
+                  </dd>
+                </div>
+              </dl>
+            )}
+
+            {pqcLiveProbe && (
+              <div
+                role="status"
+                className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs ${
+                  pqcLiveProbe.valid
+                    ? "border-[#f2af29]/60 bg-[#000000] text-[#e0e0ce]"
+                    : "border-[#ad343e] bg-[#ad343e]/25 text-[#e0e0ce]"
+                }`}
+              >
+                <span>
+                  <strong className="text-[#f2af29]">
+                    Live EVM Staticcall (
+                    {shortHex(pqcLiveProbe.verifierAddress, 8, 6)}):
+                  </strong>{" "}
+                  {pqcLiveProbe.valid
+                    ? `Verified 3,309-byte ML-DSA-65 signature -> 0x00..01 (true) in ${pqcLiveProbe.elapsedMs}ms`
+                    : `Returned false (${pqcLiveProbe.error ?? "0x00..00"})`}
+                </span>
+                {explorerAddressUrl(pqcLiveProbe.verifierAddress, 44005) && (
+                  <a
+                    href={
+                      explorerAddressUrl(pqcLiveProbe.verifierAddress, 44005)!
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#f2af29] underline"
+                  >
+                    Verifier Contract <ExternalLinkIcon size={11} />
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <GuidedNextStepBar
+        currentStep="01"
+        nextStep="02"
+        nextTitle="Continue to 02 · Invoices & Cashout"
+        nextHref="/notes"
+        description="Next: inspect every minted ERC-6551 escrow certificate on-chain and test 1-click early invoice cashout (receivable factoring)."
+      />
     </main>
   );
 }

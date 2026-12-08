@@ -131,11 +131,10 @@ export function ConnectWalletButton() {
 
       if (!provider) {
         throw new Error(
-          "No EIP-6963 or injected wallet extension detected. Use the built-in ephemeral session + ML-DSA-65 signer on this page, or install MetaMask / Rabby.",
+          "No browser wallet extension detected. You can run every demo step immediately using the built-in browser session key, or install MetaMask / Rabby.",
         );
       }
 
-      // Mandatory: switch/add target Aevum chain (0xabe5 / 0x6b6f2) BEFORE eth_requestAccounts
       await ensureChainBeforeAccounts(provider);
       await connectAsync({ connector, chainId: net.chain.id });
       setOpen(false);
@@ -266,16 +265,16 @@ export function ConnectWalletButton() {
           ) : (
             <div className="flex flex-col gap-3">
               <div>
-                <div className="font-display text-lg text-[#e0e0ce]">
+                <div className="font-display text-lg font-bold text-[#e0e0ce]">
                   Connect Browser Wallet
                 </div>
-                <p className="mt-0.5 text-xs text-[#e0e0ce]/74">
-                  Switches wallet to{" "}
+                <p className="mt-1 text-xs text-[#e0e0ce]/74">
+                  Optional — switches wallet to{" "}
                   <span className="mono font-semibold text-[#f2af29]">
-                    {net.shortLabel} ({net.hexChainId})
+                    {net.key === "fork" ? "Local Sandbox" : "Live Testnet"} (
+                    {net.hexChainId})
                   </span>{" "}
-                  before requesting account permissions. Optional for Judge
-                  Theatre.
+                  before requesting account access.
                 </p>
               </div>
 

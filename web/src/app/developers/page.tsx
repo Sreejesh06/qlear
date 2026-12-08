@@ -6,14 +6,17 @@ import {
   signMLDSA65Hex,
   verifyMLDSA65,
 } from "@qlear/sdk/pqc";
+import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isHex, stringToHex, type Address } from "viem";
+import { GuidedNextStepBar } from "@/components/GuidedNextStepBar";
 import { ExternalLinkIcon, RefreshIcon } from "@/components/Icons";
 import { StatusPill, type SemanticStatus } from "@/components/StatusPill";
 import { AnnotatedText } from "@/components/ui/annotated-text";
 import { CinderLatchButton } from "@/components/ui/cinder-latch-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { InsetButton } from "@/components/ui/inset-button";
+import { SegmentedToggleButton } from "@/components/ui/segmented-toggle-button";
 import { TerminalLogCard } from "@/components/ui/terminal-log-card";
 import {
   AEVUM_BUNDLER_URL,
@@ -40,11 +43,17 @@ interface ContractAuditRow {
   detail: string;
 }
 
+const REFERENCE_TABS = [
+  "Verified Chain 44005 Contracts (8)",
+  "Receipt & Finality Lookup",
+  "HTTP x402 curl & @qlear/mcp Config",
+] as const;
+
 export default function DevelopersAndVerifierPage() {
   const { net, deployments, telemetry } = useNetwork();
   const { bundle, verifyLiveEvmMldsa65 } = useSessionKeys();
 
-  // 1. Live ML-DSA-65 Tamper Lab State
+  // 1. Guided ML-DSA-65 Forgery Experiment State
   const [messageText, setMessageText] = useState(
     "QLEAR_QUANTUM_SEAL::CHAIN=44005::ACTION=ROTATE_OWNER::NONCE=1",
   );
@@ -53,6 +62,7 @@ export default function DevelopersAndVerifierPage() {
   const [cleanSigHex, setCleanSigHex] = useState<string>("");
   const [cleanPubKeyHex, setCleanPubKeyHex] = useState<string>("");
   const [cleanMessageText, setCleanMessageText] = useState<string>("");
+  const [showRawHexDrawer, setShowRawHexDrawer] = useState(false);
   const [evmVerifyState, setEvmVerifyState] = useState<{
     busy: boolean;
     valid: boolean | null;
@@ -61,11 +71,14 @@ export default function DevelopersAndVerifierPage() {
     error?: string;
   }>({ busy: false, valid: null, rawWord: null, elapsedMs: null });
 
-  // 2. Live On-Chain Contract & Bytecode Audit State
+  // 2. Tabbed Reference State
+  const [activeTabIdx, setActiveTabIdx] = useState(0);
+
+  // 3. Live On-Chain Contract & Bytecode Audit State
   const [auditRows, setAuditRows] = useState<ContractAuditRow[]>([]);
   const [auditing, setAuditing] = useState(false);
 
-  // 3. Live Transaction Receipt & Abelian Finality Inspector
+  // 4. Live Transaction Receipt & Abelian Finality Inspector
   const [txQuery, setTxQuery] = useState("");
   const [txResult, setTxResult] = useState<{
     busy: boolean;
@@ -86,7 +99,6 @@ export default function DevelopersAndVerifierPage() {
     setOriginSample(window.location.origin);
   }, []);
 
-  // Initialize ML-DSA-65 signature lab once browser keypair is ready
   useEffect(() => {
     if (!bundle || pubKeyHex) return;
     const msgHex = stringToHex(messageText);
@@ -100,14 +112,13 @@ export default function DevelopersAndVerifierPage() {
     setCleanMessageText(messageText);
   }, [bundle, messageText, pubKeyHex]);
 
-  // Real-time in-browser NIST FIPS 204 verification on every edit
   const localVerification = useMemo(() => {
     if (!pubKeyHex || !sigHex) {
       return {
         valid: false,
         pkBytes: 0,
         sigBytes: 0,
-        reason: "Initializing keypair...",
+        reason: "Generating 1,952-byte ML-DSA-65 lattice keypair...",
       };
     }
     if (!isHex(pubKeyHex) || !isHex(sigHex)) {
@@ -124,7 +135,7 @@ export default function DevelopersAndVerifierPage() {
     const msgHex = stringToHex(messageText);
     const ok = verifyMLDSA65(pubKeyHex, msgHex, sigHex);
 
-    let reason = "Valid NIST FIPS 204 ML-DSA-65 lattice signature.";
+    let reason = "Authentic NIST FIPS 204 ML-DSA-65 lattice signature.";
     if (!ok) {
       if (pkBytes !== ML_DSA_65_PUBLIC_KEY_BYTES) {
         reason = `Public key byte length is ${pkBytes}B (expected ${ML_DSA_65_PUBLIC_KEY_BYTES}B).`;
@@ -132,11 +143,13 @@ export default function DevelopersAndVerifierPage() {
         reason = `Signature byte length is ${sigBytes}B (expected ${ML_DSA_65_SIGNATURE_BYTES}B).`;
       } else if (messageText !== cleanMessageText) {
         reason =
-          "Message digest modified after signing — lattice verification rejected.";
+          "Message modified after signing — lattice verification rejected.";
       } else if (pubKeyHex !== cleanPubKeyHex) {
-        reason = "Public key bytes tampered — lattice verification rejected.";
+        reason =
+          "Public key bytes modified — lattice verification rejected.";
       } else {
-        reason = "Signature bytes tampered — lattice verification rejected.";
+        reason =
+          "1 byte of signature forged — lattice verification rejected.";
       }
     }
 
@@ -170,22 +183,49 @@ export default function DevelopersAndVerifierPage() {
     return `${hexStr.slice(0, charOffset)}${flipped}${hexStr.slice(charOffset + 1)}`;
   }
 
-  function handleTamperSignature() {
-    setSigHex((prev) => flipHexByteAtOffset(prev, 24));
+  async function runEvmCheckWithTuple(pk: string, msg: string, sig: string) {
+    if (!isHex(pk) || !isHex(sig)) {
+      setEvmVerifyState({
+        busy: false,
+        valid: false,
+        rawWord: null,
+        elapsedMs: 0,
+        error: "Inputs are not valid 0x hex.",
+      });
+      return;
+    }
     setEvmVerifyState({
-      busy: false,
+      busy: true,
       valid: null,
       rawWord: null,
       elapsedMs: null,
     });
+    const res = await verifyLiveEvmMldsa65(
+      net.rpcUrl,
+      pk,
+      stringToHex(msg),
+      sig,
+    );
+    setEvmVerifyState({
+      busy: false,
+      valid: res.valid,
+      rawWord: res.rawWord,
+      elapsedMs: res.elapsedMs,
+      error: res.error,
+    });
+  }
+
+  function handleTamperSignatureAndVerify() {
+    const forged = flipHexByteAtOffset(sigHex, 24);
+    setSigHex(forged);
+    void runEvmCheckWithTuple(pubKeyHex, messageText, forged);
   }
 
   function handleTamperMessage() {
-    setMessageText((prev) =>
-      prev.includes("ATTACKER")
-        ? prev.replace("ATTACKER", "DRAIN")
-        : `${prev}::TO=0xATTACKER`,
-    );
+    const nextMsg = messageText.includes("ATTACKER")
+      ? messageText.replace("ATTACKER", "DRAIN")
+      : `${messageText}::TO=0xATTACKER`;
+    setMessageText(nextMsg);
     setEvmVerifyState({
       busy: false,
       valid: null,
@@ -209,44 +249,11 @@ export default function DevelopersAndVerifierPage() {
     setMessageText(cleanMessageText);
     setPubKeyHex(cleanPubKeyHex);
     setSigHex(cleanSigHex);
-    setEvmVerifyState({
-      busy: false,
-      valid: null,
-      rawWord: null,
-      elapsedMs: null,
-    });
+    void runEvmCheckWithTuple(cleanPubKeyHex, cleanMessageText, cleanSigHex);
   }
 
   async function handleVerifyOnLiveEvm() {
-    if (!isHex(pubKeyHex) || !isHex(sigHex)) {
-      setEvmVerifyState({
-        busy: false,
-        valid: false,
-        rawWord: null,
-        elapsedMs: 0,
-        error: "Inputs are not valid 0x hex.",
-      });
-      return;
-    }
-    setEvmVerifyState({
-      busy: true,
-      valid: null,
-      rawWord: null,
-      elapsedMs: null,
-    });
-    const res = await verifyLiveEvmMldsa65(
-      net.rpcUrl,
-      pubKeyHex,
-      stringToHex(messageText),
-      sigHex,
-    );
-    setEvmVerifyState({
-      busy: false,
-      valid: res.valid,
-      rawWord: res.rawWord,
-      elapsedMs: res.elapsedMs,
-      error: res.error,
-    });
+    await runEvmCheckWithTuple(pubKeyHex, messageText, sigHex);
   }
 
   const fetchAuditRows = useCallback(async (): Promise<ContractAuditRow[]> => {
@@ -478,34 +485,40 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
     2,
   );
 
+  const deployedCount = auditRows.filter((r) => r.deployed).length;
+
   return (
     <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
-      {/* Section 1: Interactive NIST FIPS 204 ML-DSA-65 Tamper & Live EVM Verifier */}
-      <section className="console-chassis relative flex flex-col gap-4 overflow-hidden p-5 md:p-6">
+      {/* Section 1: Guided Step 1 -> Step 2 -> Step 3 Post-Quantum Signature Forgery Experiment */}
+      <section className="console-chassis relative flex flex-col gap-5 overflow-hidden p-5 md:p-6">
         <div
           aria-hidden="true"
           className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
         />
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e0e0ce]/16 pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e0e0ce]/16 pb-4">
           <div className="max-w-2xl">
-            <div className="mono text-[11px] font-semibold tracking-wider text-[#f2af29] uppercase">
-              Interactive Post-Quantum Cryptography Lab
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <span className="rounded bg-[#f2af29] px-2.5 py-0.5 font-mono text-xs font-bold text-[#000000]">
+                04 · PROOF &amp; SDK
+              </span>
+              <span className="mono text-xs text-[#e0e0ce]/65">
+                Live Chain {net.chain.id} Lattice Verifier (0x3066c6...9919)
+              </span>
             </div>
-            <h1 className="mt-1 font-display text-3xl leading-tight font-normal text-[#e0e0ce] md:text-4xl">
-              Live{" "}
+            <h1 className="font-display text-3xl leading-[1.14] font-extrabold tracking-[-0.03em] text-[#e0e0ce] md:text-[38px]">
+              Post-Quantum{" "}
               <AnnotatedText variant="underline" color="text-[#f2af29]">
-                NIST FIPS 204 ML-DSA-65
+                Signature Lab
               </AnnotatedText>{" "}
-              Verifier &amp; On-Chain Evidence
+              &amp; Developer Integration
             </h1>
-            <p className="mt-2 text-sm text-[#e0e0ce]/76">
-              Tamper with any character of the signed governance message,
-              1,952-byte public key, or 3,309-byte signature below to watch
-              browser FIPS 204 verification and live Chain {net.chain.id} EVM{" "}
-              <code className="mono text-[#f2af29]">eth_call</code> (
-              <code className="mono text-[#e0e0ce]">0x3066c6...9919</code>) flip
-              from <code className="mono text-[#f2af29]">true</code> to{" "}
-              <code className="mono text-[#e0e0ce]">false</code>.
+            <p className="mt-2.5 max-w-[60ch] text-[15px] leading-relaxed text-[#e0e0ce]/80">
+              Prove how Qlear blocks forged post-quantum vault signatures in 3
+              clicks: verify a real 3,309-byte{" "}
+              <code className="mono text-[#f2af29]">NIST ML-DSA-65</code>{" "}
+              signature live on Chain {net.chain.id}, flip a single byte to
+              simulate an attacker&apos;s forgery, and watch both browser and
+              on-chain EVM verification reject it immediately.
             </p>
           </div>
 
@@ -518,56 +531,94 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
                 : "border-[#e0e0ce]/30 bg-[#ad343e] text-[#e0e0ce]"
             }`}
           >
-            Browser FIPS 204 Verify:{" "}
-            {localVerification.valid ? "TRUE (VALID)" : "FALSE (REJECTED)"}
+            FIPS 204 Status:{" "}
+            {localVerification.valid ? "TRUE (VALID)" : "FALSE (FORGERY BLOCKED)"}
           </div>
         </div>
 
-        {/* Tamper Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <InsetButton
-            variant="obsidian"
-            size="sm"
-            onClick={handleTamperSignature}
-          >
-            Tamper 1 Signature Byte
-          </InsetButton>
-          <InsetButton
-            variant="obsidian"
-            size="sm"
-            onClick={handleTamperMessage}
-          >
-            Tamper Message Payload
-          </InsetButton>
-          <InsetButton
-            variant="obsidian"
-            size="sm"
-            onClick={handleTamperPubKey}
-          >
-            Tamper Public Key Byte
-          </InsetButton>
-          <InsetButton
-            variant="parchment"
-            size="sm"
-            onClick={handleRestoreValid}
-          >
-            Restore Original Valid Tuple
-          </InsetButton>
-          <InsetButton variant="obsidian" size="sm" onClick={handleSignFresh}>
-            Re-Sign Current Message
-          </InsetButton>
-          <CinderLatchButton
-            disabled={evmVerifyState.busy}
-            onClick={() => void handleVerifyOnLiveEvm()}
-            className="ml-auto px-4 py-2 text-xs"
-          >
-            {evmVerifyState.busy
-              ? "Calling 0x3066c6...9919..."
-              : `Verify Tuple on Chain ${net.chain.id} EVM (eth_call)`}
-          </CinderLatchButton>
+        {/* Step 1 -> Step 2 -> Step 3 Guided Forgery Experiment */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {/* Step 1 */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#e0e0ce]/16 bg-[#000000] p-4">
+            <div>
+              <span className="font-mono text-xs font-bold text-[#f2af29]">
+                STEP 1 · VERIFY ON-CHAIN
+              </span>
+              <h2 className="mt-1 font-sans text-base font-bold text-[#e0e0ce]">
+                Check Signature on Chain {net.chain.id}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#e0e0ce]/72">
+                Sends your 1,952-byte public key + 3,309-byte signature to the
+                on-chain lattice verifier via free{" "}
+                <code className="mono">eth_call</code>.
+              </p>
+            </div>
+            <CinderLatchButton
+              disabled={evmVerifyState.busy}
+              onClick={() => void handleVerifyOnLiveEvm()}
+              className="w-full px-4 py-2.5 text-xs"
+            >
+              {evmVerifyState.busy
+                ? "Verifying on EVM..."
+                : `Step 1: Verify on Chain ${net.chain.id}`}
+            </CinderLatchButton>
+          </div>
+
+          {/* Step 2 */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#e0e0ce]/16 bg-[#000000] p-4">
+            <div>
+              <span className="font-mono text-xs font-bold text-[#f2af29]">
+                STEP 2 · SIMULATE FORGERY
+              </span>
+              <h2 className="mt-1 font-sans text-base font-bold text-[#e0e0ce]">
+                Flip 1 Byte of the Signature
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#e0e0ce]/72">
+                Mutates 1 byte out of 3,309 and re-queries Chain {net.chain.id}{" "}
+                so you see the return word flip from{" "}
+                <code className="mono text-[#f2af29]">0x...0001</code> to{" "}
+                <code className="mono">0x...0000</code>.
+              </p>
+            </div>
+            <InsetButton
+              variant="crimson"
+              size="md"
+              disabled={evmVerifyState.busy}
+              onClick={handleTamperSignatureAndVerify}
+              className="w-full"
+            >
+              Step 2: Flip 1 Byte &amp; Re-Verify
+            </InsetButton>
+          </div>
+
+          {/* Step 3 */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#e0e0ce]/16 bg-[#000000] p-4">
+            <div>
+              <span className="font-mono text-xs font-bold text-[#f2af29]">
+                STEP 3 · RESTORE CLEAN PROOF
+              </span>
+              <h2 className="mt-1 font-sans text-base font-bold text-[#e0e0ce]">
+                Restore Valid Lattice Tuple
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#e0e0ce]/72">
+                Restores the authentic 3,309-byte signature and confirms both
+                browser and Chain {net.chain.id} EVM return{" "}
+                <code className="mono text-[#f2af29]">true</code> again.
+              </p>
+            </div>
+            <InsetButton
+              variant="parchment"
+              size="md"
+              disabled={evmVerifyState.busy}
+              onClick={handleRestoreValid}
+              className="w-full"
+            >
+              Step 3: Restore Valid Tuple
+            </InsetButton>
+          </div>
         </div>
 
-        {/* Diagnostic Status Banner */}
+        {/* Live Dual Verification Readout + Compact 2-Line Tuple Preview */}
         <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-2">
           <div
             className={`rounded-lg border p-3.5 ${
@@ -587,13 +638,12 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
                 {String(localVerification.valid)}
               </span>
             </div>
-            <div className="mt-1 text-[#e0e0ce]/85">
+            <div className="mt-1 text-[#e0e0ce]/88">
               {localVerification.reason}
             </div>
-            <div className="mono mt-1 text-[11px] text-[#e0e0ce]/65 tabular-nums">
-              Public Key: {localVerification.pkBytes.toLocaleString("en-US")}{" "}
-              bytes · Signature:{" "}
-              {localVerification.sigBytes.toLocaleString("en-US")} bytes
+            <div className="mono mt-1 text-[11px] text-[#e0e0ce]/68 tabular-nums">
+              Message: &quot;{messageText.slice(0, 52)}
+              {messageText.length > 52 ? "..." : ""}&quot;
             </div>
           </div>
 
@@ -605,8 +655,7 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
             }`}
           >
             <div className="font-bold">
-              On-Chain <code className="mono">eth-act/ml-dsa-fv</code>{" "}
-              Staticcall (
+              Chain {net.chain.id} EVM Staticcall (
               <span className="mono text-[#f2af29]">
                 {shortHex(OFFICIAL_MLDSA65_VERIFIER, 8, 6)}
               </span>
@@ -619,325 +668,414 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
                 }`}
               >
                 {evmVerifyState.valid === null
-                  ? "click 'Verify Tuple on Chain EVM' above"
+                  ? "Click Step 1 above to run eth_call"
                   : String(evmVerifyState.valid)}
               </span>
             </div>
-            {evmVerifyState.valid !== null && (
-              <div className="mono mt-1 text-[11px] break-all text-[#e0e0ce]/85 tabular-nums">
-                {evmVerifyState.error
+            <div className="mono mt-1 text-[11px] break-all text-[#e0e0ce]/85 tabular-nums">
+              {evmVerifyState.valid === null
+                ? `pk: ${pubKeyHex ? shortHex(pubKeyHex, 14, 10) : "..."} (1,952B) · sig: ${sigHex ? shortHex(sigHex, 14, 10) : "..."} (3,309B)`
+                : evmVerifyState.error
                   ? `Rejected: ${evmVerifyState.error} (${evmVerifyState.elapsedMs}ms)`
                   : `Return Word: ${evmVerifyState.rawWord} (${evmVerifyState.elapsedMs}ms)`}
-              </div>
-            )}
+            </div>
           </div>
         </div>
 
-        {/* Editable Cryptographic Inputs */}
-        <div className="grid grid-cols-1 gap-3 text-xs">
-          <label className="font-semibold text-[#e0e0ce]/85">
-            Signed Governance Message (UTF-8)
-            <input
-              type="text"
-              value={messageText}
-              onChange={(e) => setMessageText(e.target.value)}
-              className="input-ledger mono mt-1"
-            />
-          </label>
+        {/* Collapsible Raw Lattice Hex Editor (5,261 bytes) */}
+        <div className="overflow-hidden rounded-xl border border-[#e0e0ce]/16 bg-[#000000]">
+          <button
+            type="button"
+            onClick={() => setShowRawHexDrawer((v) => !v)}
+            aria-expanded={showRawHexDrawer}
+            className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#141414]"
+          >
+            <span className="font-sans text-xs font-bold text-[#e0e0ce]">
+              Inspect / Edit Raw Lattice Hex (5,261 bytes: 1,952B Public Key +
+              3,309B Signature)
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#f2af29]">
+              <span>{showRawHexDrawer ? "Hide Hex" : "Open Editor"}</span>
+              <ChevronDown
+                size={14}
+                className={`transition-transform duration-200 motion-reduce:transition-none ${
+                  showRawHexDrawer ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+            </span>
+          </button>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="pqc-pubkey-input"
-                  className="font-semibold text-[#e0e0ce]/85"
+          {showRawHexDrawer && (
+            <div className="flex flex-col gap-3 border-t border-[#e0e0ce]/14 p-4 text-xs">
+              <div className="flex flex-wrap gap-2">
+                <InsetButton
+                  variant="obsidian"
+                  size="sm"
+                  onClick={handleTamperMessage}
                 >
-                  ML-DSA-65 Public Key (1,952 bytes hex)
-                </label>
-                {pubKeyHex && (
-                  <CopyButton
+                  Tamper Message Payload
+                </InsetButton>
+                <InsetButton
+                  variant="obsidian"
+                  size="sm"
+                  onClick={handleTamperPubKey}
+                >
+                  Tamper Public Key Byte
+                </InsetButton>
+                <InsetButton
+                  variant="obsidian"
+                  size="sm"
+                  onClick={handleSignFresh}
+                >
+                  Re-Sign Current Message
+                </InsetButton>
+              </div>
+
+              <label className="font-semibold text-[#e0e0ce]/85">
+                Signed Governance Message (UTF-8)
+                <input
+                  type="text"
+                  value={messageText}
+                  onChange={(e) => setMessageText(e.target.value)}
+                  className="input-ledger mono mt-1"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="pqc-pubkey-input"
+                      className="font-semibold text-[#e0e0ce]/85"
+                    >
+                      ML-DSA-65 Public Key (1,952 bytes hex)
+                    </label>
+                    {pubKeyHex && (
+                      <CopyButton
+                        value={pubKeyHex}
+                        label="Copy Key"
+                        className="min-h-6 px-2 py-0.5 text-[10px]"
+                      />
+                    )}
+                  </div>
+                  <textarea
+                    id="pqc-pubkey-input"
+                    rows={4}
                     value={pubKeyHex}
-                    label="Copy Key"
-                    className="min-h-6 px-2 py-0.5 text-[10px]"
+                    onChange={(e) => setPubKeyHex(e.target.value.trim())}
+                    className="input-ledger mono text-[11px] leading-snug"
                   />
-                )}
-              </div>
-              <textarea
-                id="pqc-pubkey-input"
-                rows={4}
-                value={pubKeyHex}
-                onChange={(e) => setPubKeyHex(e.target.value.trim())}
-                className="input-ledger mono text-[11px] leading-snug"
-              />
-            </div>
+                </div>
 
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="pqc-sig-input"
-                  className="font-semibold text-[#e0e0ce]/85"
-                >
-                  ML-DSA-65 Detached Signature (3,309 bytes hex)
-                </label>
-                {sigHex && (
-                  <CopyButton
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="pqc-sig-input"
+                      className="font-semibold text-[#e0e0ce]/85"
+                    >
+                      ML-DSA-65 Detached Signature (3,309 bytes hex)
+                    </label>
+                    {sigHex && (
+                      <CopyButton
+                        value={sigHex}
+                        label="Copy Sig"
+                        className="min-h-6 px-2 py-0.5 text-[10px]"
+                      />
+                    )}
+                  </div>
+                  <textarea
+                    id="pqc-sig-input"
+                    rows={4}
                     value={sigHex}
-                    label="Copy Sig"
-                    className="min-h-6 px-2 py-0.5 text-[10px]"
+                    onChange={(e) => setSigHex(e.target.value.trim())}
+                    className="input-ledger mono text-[11px] leading-snug"
                   />
-                )}
+                </div>
               </div>
-              <textarea
-                id="pqc-sig-input"
-                rows={4}
-                value={sigHex}
-                onChange={(e) => setSigHex(e.target.value.trim())}
-                className="input-ledger mono text-[11px] leading-snug"
-              />
             </div>
-          </div>
+          )}
         </div>
       </section>
 
-      {/* Section 2: Live On-Chain Bytecode & Receipt Verifier */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="console-chassis overflow-hidden lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-[#e0e0ce]/16 bg-[#000000] px-5 py-3.5">
-            <div>
-              <h2 className="font-display text-xl font-normal text-[#e0e0ce]">
-                Live RPC Contract &amp; Platform Integration Verifier
-              </h2>
-              <p className="text-xs text-[#e0e0ce]/65">
-                Directly queries{" "}
-                <code className="mono text-[#f2af29]">{net.rpcUrl}</code> from
-                your browser.
-              </p>
-            </div>
-            <InsetButton
-              variant="obsidian"
-              size="sm"
-              disabled={auditing}
-              onClick={() => void runLiveContractAudit()}
-            >
-              <RefreshIcon size={13} />
-              <span>{auditing ? "Checking..." : "Re-Verify"}</span>
-            </InsetButton>
-          </div>
-
+      {/* Section 2: Clean Tabbed Developer Reference */}
+      <section
+        aria-label="Developer verification and integration reference"
+        className="flex flex-col gap-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#e0e0ce]/16 bg-[#000000] text-[11px] font-semibold tracking-wider text-[#e0e0ce]/65 uppercase">
-                  <th className="px-4 py-2.5">Component</th>
-                  <th className="px-4 py-2.5">Address</th>
-                  <th className="px-4 py-2.5">Live RPC State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {auditRows.map((row) => {
-                  const href = row.address
-                    ? explorerAddressUrl(row.address, AEVUM_CHAIN_ID)
-                    : null;
-                  return (
-                    <tr
-                      key={row.label}
-                      className="border-b border-[#e0e0ce]/10"
-                    >
-                      <td className="px-4 py-2.5 font-semibold text-[#e0e0ce]">
-                        {row.label}
-                      </td>
-                      <td className="mono px-4 py-2.5 tabular-nums">
-                        {row.address ? (
-                          href ? (
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-0.5 text-[#f2af29] underline decoration-[#f2af29]/55 underline-offset-2 hover:decoration-[#f2af29]"
-                            >
-                              {shortHex(row.address, 8, 6)}
-                              <ExternalLinkIcon size={10} />
-                            </a>
-                          ) : (
-                            shortHex(row.address, 8, 6)
-                          )
-                        ) : (
-                          <span className="text-[#e0e0ce]/45">unset</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 text-[#e0e0ce]/80">
-                        <span
-                          className={`mr-1.5 inline-block h-2 w-2 rounded-full ${
-                            row.deployed ? "bg-[#f2af29]" : "bg-[#ad343e]"
-                          }`}
-                        />
-                        {row.detail}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* Transaction Receipt & Abelian Finality Lookup */}
-        <section className="console-chassis flex flex-col gap-3.5 p-5 lg:col-span-5">
-          <div>
-            <h2 className="font-display text-xl font-normal text-[#e0e0ce]">
-              Receipt &amp; Abelian Finality Inspector
-            </h2>
-            <p className="mt-0.5 text-xs text-[#e0e0ce]/72">
-              Paste any Chain {net.chain.id} transaction hash to re-read its
-              receipt, gas cost, log count, and{" "}
-              <code className="mono text-[#f2af29]">
-                zkevm_verifiedBatchNumber
-              </code>{" "}
-              Abelian L1 settlement status directly from RPC.
-            </p>
-          </div>
-
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="0x... transaction hash"
-              value={txQuery}
-              onChange={(e) => setTxQuery(e.target.value)}
-              className="input-ledger mono text-xs tabular-nums"
+            <SegmentedToggleButton
+              aria-label="Developer reference tabs"
+              options={REFERENCE_TABS}
+              activeIndex={activeTabIdx}
+              onChange={(idx) => setActiveTabIdx(idx)}
             />
-            <InsetButton
-              variant="gold"
-              size="md"
-              disabled={txResult?.busy}
-              onClick={() => void handleInspectReceipt()}
-              className="shrink-0"
-            >
-              {txResult?.busy ? "Reading..." : "Verify"}
-            </InsetButton>
           </div>
 
-          {txResult && !txResult.busy && (
-            <div
-              className={`rounded-lg border p-3.5 text-xs ${
-                txResult.found
-                  ? "border-[#e0e0ce]/18 bg-[#000000] text-[#e0e0ce]"
-                  : "border-[#ad343e] bg-[#ad343e] text-[#e0e0ce]"
-              }`}
-            >
-              {txResult.found ? (
-                <dl className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[#e0e0ce]/65">Execution Status</dt>
-                    <dd className="mono font-bold text-[#f2af29] uppercase">
-                      {txResult.status}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[#e0e0ce]/65">Block / Gas Used</dt>
-                    <dd className="mono tabular-nums">
-                      #{txResult.blockNumber?.toLocaleString("en-US")} ·{" "}
-                      {txResult.gasUsed?.toLocaleString("en-US")} gas
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[#e0e0ce]/65">Target / Logs</dt>
-                    <dd className="mono tabular-nums">
-                      {shortHex(txResult.to, 8, 6)} · {txResult.logCount} events
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <dt className="text-[#e0e0ce]/65">Finality Stage</dt>
-                    <dd>
-                      {txResult.finality && (
-                        <StatusPill status={txResult.finality} />
-                      )}
-                    </dd>
-                  </div>
-                  {explorerTxUrl(txQuery.trim(), net.chain.id) && (
-                    <div className="pt-1 text-right">
-                      <a
-                        href={explorerTxUrl(txQuery.trim(), net.chain.id)!}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-[#f2af29] underline"
+          <span className="mono text-xs text-[#e0e0ce] tabular-nums">
+            {deployedCount}/{auditRows.length || 8} Live Contracts Verified on{" "}
+            {net.key === "fork" ? "Local Sandbox" : "Chain 44005"}
+          </span>
+        </div>
+
+        {/* Tab 0: Verified Chain 44005 Contracts (8) */}
+        {activeTabIdx === 0 && (
+          <div className="console-chassis overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#e0e0ce]/16 bg-[#000000] px-5 py-3.5">
+              <div>
+                <h2 className="font-sans text-base font-bold text-[#e0e0ce]">
+                  Live RPC Bytecode &amp; Platform Integration Matrix
+                </h2>
+                <p className="text-xs text-[#e0e0ce]/65">
+                  Directly queries{" "}
+                  <code className="mono text-[#f2af29]">{net.rpcUrl}</code> from
+                  your browser.
+                </p>
+              </div>
+              <InsetButton
+                variant="obsidian"
+                size="sm"
+                disabled={auditing}
+                onClick={() => void runLiveContractAudit()}
+              >
+                <RefreshIcon size={13} />
+                <span>{auditing ? "Checking..." : "Re-Verify"}</span>
+              </InsetButton>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#e0e0ce]/16 bg-[#000000] text-[11px] font-semibold tracking-wider text-[#e0e0ce]/65 uppercase">
+                    <th className="px-4 py-2.5">Component</th>
+                    <th className="px-4 py-2.5">Address</th>
+                    <th className="px-4 py-2.5">Live RPC State</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditRows.map((row) => {
+                    const href = row.address
+                      ? explorerAddressUrl(row.address, AEVUM_CHAIN_ID)
+                      : null;
+                    return (
+                      <tr
+                        key={row.label}
+                        className="border-b border-[#e0e0ce]/10"
                       >
-                        Open in Aevum Explorer <ExternalLinkIcon size={11} />
-                      </a>
-                    </div>
+                        <td className="px-4 py-3 font-semibold text-[#e0e0ce]">
+                          {row.label}
+                        </td>
+                        <td className="mono px-4 py-3 tabular-nums">
+                          {row.address ? (
+                            href ? (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 text-[#f2af29] underline decoration-[#f2af29]/55 underline-offset-2 hover:decoration-[#f2af29]"
+                              >
+                                {shortHex(row.address, 8, 6)}
+                                <ExternalLinkIcon size={10} />
+                              </a>
+                            ) : (
+                              shortHex(row.address, 8, 6)
+                            )
+                          ) : (
+                            <span className="text-[#e0e0ce]/45">unset</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-[#e0e0ce]/82">
+                          <span
+                            className={`mr-1.5 inline-block h-2 w-2 rounded-full ${
+                              row.deployed ? "bg-[#f2af29]" : "bg-[#ad343e]"
+                            }`}
+                          />
+                          {row.detail}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 1: Receipt & Finality Lookup */}
+        {activeTabIdx === 1 && (
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <div className="console-chassis flex flex-col gap-3.5 p-5 lg:col-span-7">
+              <div>
+                <h2 className="font-sans text-lg font-bold text-[#e0e0ce]">
+                  Transaction Receipt &amp; Abelian Finality Lookup
+                </h2>
+                <p className="mt-0.5 text-xs text-[#e0e0ce]/74">
+                  Paste any Chain {net.chain.id} transaction hash to re-read its
+                  receipt, gas cost, log count, and{" "}
+                  <code className="mono text-[#f2af29]">
+                    zkevm_verifiedBatchNumber
+                  </code>{" "}
+                  Abelian L1 finality stage directly from RPC.
+                </p>
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="0x... (66-character transaction hash)"
+                  value={txQuery}
+                  onChange={(e) => setTxQuery(e.target.value)}
+                  className="input-ledger mono text-xs tabular-nums"
+                />
+                <InsetButton
+                  variant="gold"
+                  size="md"
+                  disabled={txResult?.busy}
+                  onClick={() => void handleInspectReceipt()}
+                  className="shrink-0"
+                >
+                  {txResult?.busy ? "Reading..." : "Inspect Receipt"}
+                </InsetButton>
+              </div>
+
+              {txResult && !txResult.busy && (
+                <div
+                  className={`rounded-lg border p-3.5 text-xs ${
+                    txResult.found
+                      ? "border-[#e0e0ce]/18 bg-[#000000] text-[#e0e0ce]"
+                      : "border-[#ad343e] bg-[#ad343e] text-[#e0e0ce]"
+                  }`}
+                >
+                  {txResult.found ? (
+                    <dl className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <dt className="text-[#e0e0ce]/65">Execution Status</dt>
+                        <dd className="mono font-bold text-[#f2af29] uppercase">
+                          {txResult.status}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-[#e0e0ce]/65">Block / Gas Used</dt>
+                        <dd className="mono tabular-nums">
+                          #{txResult.blockNumber?.toLocaleString("en-US")} ·{" "}
+                          {txResult.gasUsed?.toLocaleString("en-US")} gas
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-[#e0e0ce]/65">Target / Logs</dt>
+                        <dd className="mono tabular-nums">
+                          {shortHex(txResult.to, 8, 6)} · {txResult.logCount}{" "}
+                          events
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <dt className="text-[#e0e0ce]/65">Finality Stage</dt>
+                        <dd>
+                          {txResult.finality && (
+                            <StatusPill status={txResult.finality} />
+                          )}
+                        </dd>
+                      </div>
+                      {explorerTxUrl(txQuery.trim(), net.chain.id) && (
+                        <div className="pt-1 text-right">
+                          <a
+                            href={explorerTxUrl(txQuery.trim(), net.chain.id)!}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-[#f2af29] underline"
+                          >
+                            Open in Aevum Explorer{" "}
+                            <ExternalLinkIcon size={11} />
+                          </a>
+                        </div>
+                      )}
+                    </dl>
+                  ) : (
+                    <span>{txResult.error}</span>
                   )}
-                </dl>
-              ) : (
-                <span>{txResult.error}</span>
+                </div>
               )}
             </div>
-          )}
 
-          <div className="console-track mt-auto p-3.5 text-xs text-[#e0e0ce]/76">
-            <div className="font-bold text-[#f2af29]">
-              ERC-4337 Bundler Integration Notes (Aevum Chain 44005)
+            <div className="console-chassis p-5 text-xs text-[#e0e0ce]/80 lg:col-span-5">
+              <h3 className="font-sans text-base font-bold text-[#f2af29]">
+                ERC-4337 Bundler Integration Notes (Chain 44005)
+              </h3>
+              <ul className="mt-2.5 flex list-disc flex-col gap-2 pl-4 leading-relaxed">
+                <li>
+                  Pre-deploy Kernel v3.1 account via{" "}
+                  <code className="mono text-[#e0e0ce]">KernelFactory</code> tx
+                  when{" "}
+                  <code className="mono text-[#e0e0ce]">getCode == 0x</code> so{" "}
+                  <code className="mono text-[#e0e0ce]">UserOperation</code>{" "}
+                  sends empty{" "}
+                  <code className="mono text-[#e0e0ce]">initCode</code> (avoids
+                  ERC-7562 unstaked-factory rejection).
+                </li>
+                <li>
+                  Price{" "}
+                  <code className="mono text-[#e0e0ce]">
+                    maxPriorityFeePerGas
+                  </code>{" "}
+                  from{" "}
+                  <code className="mono text-[#e0e0ce]">
+                    rundler_maxPriorityFeePerGas
+                  </code>{" "}
+                  (~1 gwei) with a non-Python{" "}
+                  <code className="mono text-[#e0e0ce]">User-Agent</code>, never
+                  from the 7-wei block base fee.
+                </li>
+              </ul>
             </div>
-            <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4">
-              <li>
-                Pre-deploy Kernel v3.1 account via{" "}
-                <code className="mono text-[#e0e0ce]">KernelFactory</code> tx
-                when <code className="mono text-[#e0e0ce]">getCode == 0x</code>{" "}
-                so <code className="mono text-[#e0e0ce]">UserOperation</code>{" "}
-                sends empty{" "}
-                <code className="mono text-[#e0e0ce]">initCode</code> (avoids
-                ERC-7562 unstaked-factory rejection).
-              </li>
-              <li>
-                Price{" "}
-                <code className="mono text-[#e0e0ce]">
-                  maxPriorityFeePerGas
-                </code>{" "}
-                from{" "}
-                <code className="mono text-[#e0e0ce]">
-                  rundler_maxPriorityFeePerGas
-                </code>{" "}
-                (~1 gwei) with a non-Python{" "}
-                <code className="mono text-[#e0e0ce]">User-Agent</code>, never
-                from the 7-wei block base fee.
-              </li>
-            </ul>
           </div>
-        </section>
-      </div>
+        )}
 
-      {/* Section 3: Copy-Pasteable HTTP x402 curl & @qlear/mcp Config */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <TerminalLogCard
-          title="x402-sla-endpoints — curl"
-          status={`Live HTTP 402 quotes, on-chain Note verification, and prompt-injection quarantine on Chain ${net.chain.id}`}
-          headerRight={
-            <CopyButton
-              value={curlSnippet}
-              label="Copy curl"
-              className="min-h-7 px-2.5 py-1 text-[11px]"
-            />
-          }
-        >
-          <pre className="m-0 text-xs leading-relaxed break-all whitespace-pre-wrap text-[#e0e0ce]">
-            {curlSnippet}
-          </pre>
-        </TerminalLogCard>
+        {/* Tab 2: HTTP x402 curl & @qlear/mcp Config */}
+        {activeTabIdx === 2 && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <TerminalLogCard
+              title="x402-sla-endpoints — curl"
+              status={`Live HTTP 402 quotes, on-chain Note verification, and prompt-injection quarantine on Chain ${net.chain.id}`}
+              headerRight={
+                <CopyButton
+                  value={curlSnippet}
+                  label="Copy curl"
+                  className="min-h-7 px-2.5 py-1 text-[11px]"
+                />
+              }
+            >
+              <pre className="m-0 text-xs leading-relaxed break-all whitespace-pre-wrap text-[#e0e0ce]">
+                {curlSnippet}
+              </pre>
+            </TerminalLogCard>
 
-        <TerminalLogCard
-          title="@qlear/mcp — claude_desktop_config.json"
-          status="Exposes 6 quarantined SLA payment, CoP verification, chargeback, and finality tools over stdio MCP"
-          headerRight={
-            <CopyButton
-              value={mcpSnippet}
-              label="Copy JSON"
-              className="min-h-7 px-2.5 py-1 text-[11px]"
-            />
-          }
-        >
-          <pre className="m-0 text-xs leading-relaxed break-all whitespace-pre-wrap text-[#e0e0ce]">
-            {mcpSnippet}
-          </pre>
-        </TerminalLogCard>
-      </div>
+            <TerminalLogCard
+              title="@qlear/mcp — claude_desktop_config.json"
+              status="Exposes 6 quarantined SLA payment, CoP verification, chargeback, and finality tools over stdio MCP"
+              headerRight={
+                <CopyButton
+                  value={mcpSnippet}
+                  label="Copy JSON"
+                  className="min-h-7 px-2.5 py-1 text-[11px]"
+                />
+              }
+            >
+              <pre className="m-0 text-xs leading-relaxed break-all whitespace-pre-wrap text-[#e0e0ce]">
+                {mcpSnippet}
+              </pre>
+            </TerminalLogCard>
+          </div>
+        )}
+      </section>
+
+      <GuidedNextStepBar
+        currentStep="04"
+        nextStep="01"
+        nextTitle="Back to 01 · Run Live Demo"
+        nextHref="/"
+        description="Ready to see all 4 layers working together? Jump back to 01 · Pay & Verify to run the 3-step live escrow, refund, and post-quantum rotation demo."
+      />
     </main>
   );
 }

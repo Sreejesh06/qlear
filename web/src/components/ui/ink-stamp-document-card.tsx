@@ -69,7 +69,7 @@ export const InkStampDocumentCard = forwardRef<
         className={cn(
           "relative overflow-hidden rounded-xl border bg-[#e0e0ce] p-5 font-sans text-[#000000] transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none",
           selected
-            ? "border-[#f2af29] shadow-[0_0_0_1px_#f2af29,0_12px_28px_rgba(0,0,0,0.34)]"
+            ? "border-[#f2af29] shadow-[0_0_0_2px_#f2af29,0_12px_28px_rgba(0,0,0,0.34)]"
             : "border-[#000000]/22 shadow-[0_8px_20px_rgba(0,0,0,0.24)]",
           className,
         )}
@@ -77,10 +77,10 @@ export const InkStampDocumentCard = forwardRef<
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] font-semibold tracking-[0.18em] text-[#474747] uppercase">
+            <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-[#474747] uppercase">
               {reference}
             </p>
-            <h3 className="mt-1.5 font-display text-xl leading-tight font-normal text-[#000000]">
+            <h3 className="mt-1.5 font-display text-[21px] leading-snug font-bold tracking-[-0.025em] text-[#000000]">
               {title}
             </h3>
             {subtitle && (
@@ -92,7 +92,7 @@ export const InkStampDocumentCard = forwardRef<
 
           <div className="flex shrink-0 flex-col items-end gap-2">
             {amountLabel ? (
-              <span className="rounded-md border border-[#000000]/20 bg-[#d5d5c1] px-2.5 py-1 font-mono text-sm font-bold text-[#000000] tabular-nums">
+              <span className="rounded-md border border-[#000000]/22 bg-[#d5d5c1] px-2.5 py-1 font-mono text-sm font-bold text-[#000000] tabular-nums">
                 {amountLabel}
               </span>
             ) : (
@@ -110,7 +110,7 @@ export const InkStampDocumentCard = forwardRef<
                 key={row.label}
                 className="flex items-baseline justify-between gap-3"
               >
-                <dt className="text-[#474747]">{row.label}</dt>
+                <dt className="font-sans text-[#474747]">{row.label}</dt>
                 <dd className="font-mono font-semibold text-[#000000] tabular-nums">
                   {row.value}
                 </dd>
@@ -124,7 +124,7 @@ export const InkStampDocumentCard = forwardRef<
         <div className="mt-4 h-px bg-[#000000]/18" />
 
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 text-xs font-medium text-[#474747]">
+          <div className="min-w-0 font-sans text-xs font-semibold text-[#474747]">
             {status}
           </div>
 
@@ -136,7 +136,7 @@ export const InkStampDocumentCard = forwardRef<
             )}
             aria-hidden="true"
           >
-            <p className="font-mono text-[10px] font-bold tracking-[0.22em] uppercase">
+            <p className="font-mono text-[10px] font-bold tracking-[0.2em] uppercase">
               {stampLabel}
             </p>
           </div>

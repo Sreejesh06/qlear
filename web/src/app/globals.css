@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-display: var(--font-instrument-serif), "Instrument Serif", Georgia, ui-serif, serif;
-  --font-sans: var(--font-geist-sans), "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-besley), "Besley", Georgia, serif;
+  --font-sans: var(--font-schibsted), "Schibsted Grotesk", system-ui, sans-serif;
+  --font-mono: var(--font-azeret), "Azeret Mono", monospace;
 }
 
 :root {
@@ -21,8 +21,12 @@
   --border-parchment: rgba(0, 0, 0, 0.2);
 
   --ink-primary: #e0e0ce;
-  --ink-secondary: rgba(224, 224, 206, 0.74);
-  --ink-muted: rgba(224, 224, 206, 0.52);
+  --ink-secondary: rgba(224, 224, 206, 0.76);
+  --ink-muted: rgba(224, 224, 206, 0.54);
+
+  --font-display: var(--font-besley), "Besley", Georgia, serif;
+  --font-sans: var(--font-schibsted), "Schibsted Grotesk", system-ui, sans-serif;
+  --font-mono: var(--font-azeret), "Azeret Mono", monospace;
 
   color-scheme: dark;
 }
@@ -40,15 +44,20 @@ body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  font-size: 14.5px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.58;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
 .font-display {
   font-family: var(--font-display);
+  letter-spacing: -0.03em;
   text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 code,
@@ -61,6 +70,13 @@ pre,
 table,
 .mono,
 code {
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-value {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
 
