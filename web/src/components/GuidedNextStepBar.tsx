@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { LIFECYCLE_STAGES } from "./Header";
+import { CONSOLE_STAGES } from "./Header";
 
 export function GuidedNextStepBar({
   currentStep,
@@ -28,7 +28,7 @@ export function GuidedNextStepBar({
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {LIFECYCLE_STAGES.map((stage) => {
+            {CONSOLE_STAGES.map((stage) => {
               const isCurrent = stage.step === currentStep;
               return (
                 <span

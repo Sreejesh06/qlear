@@ -1647,7 +1647,7 @@ export default function HybridTreasuryPage() {
         nextStep="04"
         nextTitle="Continue to 04 · Proof & SDK"
         nextHref="/developers"
-        description="Next: run the 3-step ML-DSA-65 signature forgery experiment on Chain 44005, verify deployed bytecode, and copy HTTP x402 / MCP integration snippets."
+        description={`Next: run the 3-step ML-DSA-65 signature forgery experiment on Chain ${net.chain.id}, verify deployed bytecode, and copy HTTP x402 / MCP integration snippets.`}
       />
     </main>
   );

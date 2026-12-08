@@ -14,11 +14,16 @@ import { ExternalLinkIcon } from "./Icons";
 import { InsetButton } from "./ui/inset-button";
 import { SegmentedToggleButton } from "./ui/segmented-toggle-button";
 
-export const LIFECYCLE_STAGES = [
+export const CONSOLE_STAGES = [
   { step: "01", href: "/", label: "Pay & Verify" },
   { step: "02", href: "/notes", label: "Invoices & Cashout" },
   { step: "03", href: "/treasury", label: "Vault & Rules" },
   { step: "04", href: "/developers", label: "Proof & SDK" },
+] as const;
+
+export const LIFECYCLE_STAGES = [
+  { step: "00", href: "/landing", label: "Story" },
+  ...CONSOLE_STAGES,
 ] as const;
 
 export function Header() {

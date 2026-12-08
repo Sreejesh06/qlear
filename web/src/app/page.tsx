@@ -1202,6 +1202,13 @@ export default function OverviewTheatrePage() {
               </span>
               <StatusPill status="Quantum Seal Active" />
               <StatusPill status="Abelian ZK-Verified" />
+              <Link
+                href="/landing"
+                className="inline-flex items-center gap-1 rounded-full border border-[#f2af29]/55 bg-[#000000] px-3 py-0.5 font-mono text-[11px] font-bold text-[#f2af29] no-underline hover:bg-[#1f1f1f]"
+              >
+                <span>00 · Animated Product Story</span>
+                <ArrowRight size={11} aria-hidden="true" />
+              </Link>
             </div>
 
             <h1 className="font-display text-3xl leading-[1.14] font-extrabold tracking-[-0.03em] text-[#e0e0ce] md:text-[42px]">

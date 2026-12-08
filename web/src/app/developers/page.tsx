@@ -43,12 +43,6 @@ interface ContractAuditRow {
   detail: string;
 }
 
-const REFERENCE_TABS = [
-  "Verified Chain 44005 Contracts (8)",
-  "Receipt & Finality Lookup",
-  "HTTP x402 curl & @qlear/mcp Config",
-] as const;
-
 export default function DevelopersAndVerifierPage() {
   const { net, deployments, telemetry } = useNetwork();
   const { bundle, verifyLiveEvmMldsa65 } = useSessionKeys();
@@ -94,6 +88,16 @@ export default function DevelopersAndVerifierPage() {
   } | null>(null);
 
   const [originSample, setOriginSample] = useState("http://localhost:3000");
+
+  const referenceTabs = useMemo(
+    () =>
+      [
+        `Verified Chain ${net.chain.id} Contracts (8)`,
+        "Receipt & Finality Lookup",
+        "HTTP x402 curl & @qlear/mcp Config",
+      ] as const,
+    [net.chain.id],
+  );
 
   useEffect(() => {
     setOriginSample(window.location.origin);
@@ -807,7 +811,7 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
           <div className="overflow-x-auto">
             <SegmentedToggleButton
               aria-label="Developer reference tabs"
-              options={REFERENCE_TABS}
+              options={referenceTabs}
               activeIndex={activeTabIdx}
               onChange={(idx) => setActiveTabIdx(idx)}
             />
