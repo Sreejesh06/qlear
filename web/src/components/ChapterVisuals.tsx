@@ -1,4 +1,9 @@
-import { Check, Lock, ShieldCheck, Wifi } from "lucide-react";
+"use client";
+
+import { Check, Loader2, Lock, ShieldAlert, ShieldCheck, Wifi } from "lucide-react";
+import { useState } from "react";
+import { ROGUE_INJECTION_WALLET } from "@/lib/contracts";
+import { useNetwork } from "@/lib/network";
 
 /**
  * Chapter 1 Visual: Floating Verification Ring + Delivery Check Phone over Emerald V-Beam Floor Glow
@@ -243,11 +248,70 @@ export function InstantCashoutScene() {
 }
 
 /**
- * Chapter 3 Visual: Floating Vault Shield + 3-Strike Auto-Lock & Quantum Seal over Dual V-Beam Glow
+ * Chapter 3 Visual: Interactive Vault Shield + Key Leak Today vs Quantum Era (Shor's) Live Rejection Check
  */
 export function VaultProtectionScene() {
+  const { net, deployments } = useNetwork();
+  const [threatMode, setThreatMode] = useState<"phishing" | "quantum">(
+    "quantum",
+  );
+  const [checking, setChecking] = useState(false);
+  const [liveProof, setLiveProof] = useState<{
+    ok: boolean;
+    message: string;
+    ms: number;
+  } | null>(null);
+
+  async function verifyLiveQuantumRejection() {
+    if (!deployments.treasury) return;
+    setChecking(true);
+    const t0 = performance.now();
+    try {
+      const res = await fetch("/api/relay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "quantum_theft_drill_simulate",
+          chainId: net.chain.id,
+          treasury: deployments.treasury,
+          newOwner: ROGUE_INJECTION_WALLET,
+          deadline: String(Math.floor(Date.now() / 1000) + 600),
+          stolenOwnerSig: "0x",
+          mineOnFork: false,
+        }),
+      });
+      const data = (await res.json()) as {
+        rejected?: boolean;
+        errorName?: string;
+        error?: string;
+      };
+      const ms = Math.max(1, Math.round(performance.now() - t0));
+      if (res.ok && data.rejected) {
+        setLiveProof({
+          ok: true,
+          message: `Reverted on Chain ${net.chain.id}: ${data.errorName ?? "MissingMLDSA65QuantumSeal"}`,
+          ms,
+        });
+      } else {
+        setLiveProof({
+          ok: false,
+          message: data.error ?? "Check failed.",
+          ms,
+        });
+      }
+    } catch {
+      setLiveProof({
+        ok: false,
+        message: "RPC check temporarily unavailable.",
+        ms: 0,
+      });
+    } finally {
+      setChecking(false);
+    }
+  }
+
   return (
-    <div className="relative mx-auto flex min-h-[370px] w-full max-w-lg items-end justify-center overflow-hidden pb-6 select-none">
+    <div className="relative mx-auto flex min-h-[390px] w-full max-w-lg items-end justify-center overflow-hidden pb-6 select-none">
       {/* V-Shaped Emerald + Indigo Floor Light Beam */}
       <svg
         viewBox="0 0 520 210"
@@ -281,8 +345,8 @@ export function VaultProtectionScene() {
       </svg>
 
       {/* Floating Vault Command Hardware Module */}
-      <div className="relative z-10 w-full max-w-sm rotate-1 rounded-[28px] border-2 border-white/16 bg-[linear-gradient(180deg,#161829_0%,#0a0b14_100%)] p-5 shadow-[0_28px_65px_rgba(0,0,0,0.88)]">
-        <div className="flex items-center justify-between border-b border-white/8 pb-3.5">
+      <div className="relative z-10 w-full max-w-sm rounded-[28px] border-2 border-white/16 bg-[linear-gradient(180deg,#161829_0%,#0a0b14_100%)] p-5 shadow-[0_28px_65px_rgba(0,0,0,0.88)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/8 pb-3.5">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#6ee763]/16 text-[#6ee763]">
               <ShieldCheck size={15} />
@@ -291,25 +355,57 @@ export function VaultProtectionScene() {
               Vault Guardrails
             </span>
           </div>
-          <span className="rounded-full border border-[#8580ff]/35 bg-[#8580ff]/16 px-2.5 py-0.5 text-[11px] font-semibold text-[#c7d2fe]">
-            ML-DSA-65 Sealed
-          </span>
+          <div
+            className="inline-flex rounded-full border border-white/12 bg-[#07060d] p-0.5 text-[10px] font-semibold"
+            role="group"
+            aria-label="Threat model selector"
+          >
+            <button
+              type="button"
+              onClick={() => setThreatMode("phishing")}
+              className={`cursor-pointer rounded-full px-2.5 py-1 transition-colors ${
+                threatMode === "phishing"
+                  ? "bg-white text-[#06050a]"
+                  : "text-white/60 hover:text-white"
+              }`}
+            >
+              Key Leak Today
+            </button>
+            <button
+              type="button"
+              onClick={() => setThreatMode("quantum")}
+              className={`cursor-pointer rounded-full px-2.5 py-1 transition-colors ${
+                threatMode === "quantum"
+                  ? "bg-[#6ee763] text-[#050409]"
+                  : "text-white/60 hover:text-white"
+              }`}
+            >
+              Quantum Era
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 space-y-2.5">
-          <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-3.5 py-3 text-xs">
-            <div>
-              <div className="font-semibold text-white">Agent Spend Cap</div>
-              <div className="text-[11px] text-white/50">
-                3 strikes auto-locks session
-              </div>
+          <div className="rounded-2xl border border-[#fb7185]/25 bg-[#fb7185]/[0.07] px-3.5 py-2.5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#fb7185]">
+                <ShieldAlert size={12} aria-hidden="true" />
+                {threatMode === "phishing"
+                  ? "If ECDSA Owner Key Is Stolen"
+                  : "If Shor's Algorithm Cracks ECDSA"}
+              </span>
+              <span className="mono text-[10px] text-[#fb7185]">
+                Legacy Fails
+              </span>
             </div>
-            <span className="mono font-semibold text-[#6ee763] tabular-nums">
-              $0.25 / tx
-            </span>
+            <div className="mt-1 text-[11px] text-white/65">
+              {threatMode === "phishing"
+                ? "Standard multisigs and EOAs lose root control immediately. Qlear blocks sweep/rotate calls on-chain."
+                : "secp256k1 signatures become forgeable. Qlear freezes root state behind 3,309B FIPS 204 ML-DSA-65 lattices."}
+            </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-3.5 py-3 text-xs">
+          <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-3.5 py-2.5 text-xs">
             <div>
               <div className="font-semibold text-white">1-Tap Freeze Brake</div>
               <div className="text-[11px] text-white/50">
@@ -321,16 +417,43 @@ export function VaultProtectionScene() {
             </span>
           </div>
 
-          <div className="flex items-center justify-between rounded-2xl border border-[#6ee763]/25 bg-[#6ee763]/10 px-3.5 py-3 text-xs">
-            <div>
-              <div className="font-semibold text-white">
-                Quantum Key Recovery
+          <div className="rounded-2xl border border-[#6ee763]/30 bg-[#6ee763]/10 px-3.5 py-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="font-semibold text-white">
+                  Quantum Recovery Lock
+                </div>
+                <div className="text-[11px] text-white/65">
+                  3,309-byte ML-DSA-65 signature required
+                </div>
               </div>
-              <div className="text-[11px] text-white/65">
-                3,309-byte lattice proof required
-              </div>
+              <button
+                type="button"
+                disabled={checking}
+                onClick={() => void verifyLiveQuantumRejection()}
+                className="cursor-pointer rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#06050a] transition-colors hover:bg-white/90 disabled:opacity-50"
+              >
+                {checking ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Loader2 size={10} className="animate-spin" /> Testing
+                  </span>
+                ) : (
+                  "Verify Live"
+                )}
+              </button>
             </div>
-            <span className="font-semibold text-[#6ee763]">Protected</span>
+            {liveProof && (
+              <div
+                role="status"
+                className={`mono mt-2 rounded-xl px-2.5 py-1.5 text-[10px] ${
+                  liveProof.ok
+                    ? "bg-[#050409]/70 text-[#6ee763]"
+                    : "bg-[#fb7185]/15 text-[#fb7185]"
+                }`}
+              >
+                {liveProof.message} ({liveProof.ms}ms)
+              </div>
+            )}
           </div>
         </div>
       </div>

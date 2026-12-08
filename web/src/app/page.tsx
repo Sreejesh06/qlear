@@ -26,6 +26,8 @@ import {
   VaultProtectionScene,
 } from "@/components/ChapterVisuals";
 import { HeroProductStage } from "@/components/HeroProductStage";
+import { LiveAttackPlayground } from "@/components/LiveAttackPlayground";
+import { ProofCertificateActions } from "@/components/ProofCertificateActions";
 import { StatusPill, type SemanticStatus } from "@/components/StatusPill";
 import { VChevronDivider } from "@/components/VChevronDivider";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -1605,23 +1607,33 @@ export default function HomePage() {
 
               {/* Live Event Stream */}
               <div className="mt-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold tracking-wider text-white/46 uppercase">
                     Verified Event Stream{" "}
                     {entries.length > 0 ? `(${entries.length})` : ""}
                   </span>
-                  {entries.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEntries([]);
-                        setExpandedWireIds({});
-                      }}
-                      className="cursor-pointer text-xs font-medium text-white/50 hover:text-white"
-                    >
-                      Clear
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ProofCertificateActions
+                      chainId={net.chain.id}
+                      chainLabel={net.label}
+                      vaultAddress={treasurySnap?.address ?? deployments.treasury}
+                      vaultBalanceFormatted={vaultBalFormatted}
+                      pqcKeyHash={bundle?.pqc.publicKeyHash}
+                      entries={entries}
+                    />
+                    {entries.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEntries([]);
+                          setExpandedWireIds({});
+                        }}
+                        className="cursor-pointer px-1 text-xs font-medium text-white/50 hover:text-white"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {entries.length === 0 ? (
@@ -1881,6 +1893,13 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <VChevronDivider />
+
+      {/* 3B. ADVERSARIAL STRESS TEST & EMOTIONAL SPLIT-SCREEN COMPARISON */}
+      <LiveAttackPlayground activeVaultAddress={treasurySnap?.address} />
+
+      <VChevronDivider />
 
       {/* 4. THREE DRAMATIC ALTERNATING CHAPTERS OVER V-BEAM FLOOR GLOWS */}
       {/* Chapter 1 */}
