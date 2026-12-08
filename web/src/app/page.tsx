@@ -20,7 +20,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import {
+  EscrowVerificationScene,
+  InstantCashoutScene,
+  VaultProtectionScene,
+} from "@/components/ChapterVisuals";
+import { HeroProductStage } from "@/components/HeroProductStage";
 import { StatusPill, type SemanticStatus } from "@/components/StatusPill";
+import { VChevronDivider } from "@/components/VChevronDivider";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   AEVUM_FORK_CHAIN_ID,
@@ -52,11 +59,11 @@ import { buildDeterministicOrderRef } from "@/lib/x402Definitions";
 export interface LedgerEntry {
   id: string;
   act: 1 | 2 | 3 | 0;
-  stageLabel: string;
+  stageTone: "amber" | "emerald" | "rose" | "violet";
+  ringAmount: string;
+  ringHeadline: string;
   title: string;
   statusPill?: SemanticStatus;
-  amountPill?: string;
-  amountTone?: "emerald" | "rose" | "amber" | "violet";
   detail: string;
   txHash?: Hex;
   blockNumber?: string;
@@ -64,6 +71,31 @@ export interface LedgerEntry {
   wireSample?: string;
   isBlockedAttack?: boolean;
 }
+
+const SCENARIO_ROWS = [
+  {
+    act: 1 as const,
+    title: "Good API Delivery",
+    amount: "$0.05",
+    summary: "Payment held → Quality verified → Vendor paid automatically.",
+    accent: "#6ee763",
+  },
+  {
+    act: 2 as const,
+    title: "Broken API Delivery",
+    amount: "$0.08",
+    summary: "Corrupted output caught → 100% refunded to your vault.",
+    accent: "#fb7185",
+  },
+  {
+    act: 3 as const,
+    title: "Hijacked AI & Stolen Key",
+    amount: "$4.50",
+    summary:
+      "Rogue transfer blocked at 3 strikes → Stolen key rejected → Quantum recovery.",
+    accent: "#a371f4",
+  },
+] as const;
 
 const FAQ_ITEMS = [
   {
@@ -88,6 +120,33 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
+const RING_THEME = {
+  amber: {
+    stroke: "#fbbf24",
+    glow: "rgba(251,191,36,0.45)",
+    badge: "Escrow Locked",
+    dash: "290 502",
+  },
+  emerald: {
+    stroke: "#6ee763",
+    glow: "rgba(110,231,99,0.55)",
+    badge: "Vendor Paid",
+    dash: "468 502",
+  },
+  rose: {
+    stroke: "#fb7185",
+    glow: "rgba(251,113,133,0.52)",
+    badge: "100% Refunded / Blocked",
+    dash: "440 502",
+  },
+  violet: {
+    stroke: "#a371f4",
+    glow: "rgba(163,113,244,0.56)",
+    badge: "Quantum Recovered",
+    dash: "485 502",
+  },
+} as const;
+
 export default function HomePage() {
   const { net, deployments, telemetry, relayStatus, selectNetwork } =
     useNetwork();
@@ -101,6 +160,7 @@ export default function HomePage() {
     verifyLiveEvmMldsa65,
   } = useSessionKeys();
 
+  const [focusedScenario, setFocusedScenario] = useState<1 | 2 | 3>(1);
   const [busyAct, setBusyAct] = useState<"all" | 1 | 2 | 3 | "pqc" | null>(
     null,
   );
@@ -332,11 +392,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 0,
-      stageLabel: "Vault Ready",
+      stageTone: "violet",
+      ringAmount: "$0.00",
+      ringHeadline: "Personal Vault Ready",
       title: "Personal Demo Vault Created (No Gas Paid)",
       statusPill: "Quantum Lock Active",
-      amountPill: "$0.00 Gas",
-      amountTone: "violet",
       detail: `Created isolated vault ${shortHex(treasuryAddr, 6, 4)} protected by your browser's quantum-safe recovery key.`,
       txHash: provData.hash,
       blockNumber: provData.blockNumber,
@@ -434,11 +494,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 0,
-      stageLabel: "Funded & Armed",
+      stageTone: "emerald",
+      ringAmount: `$${formatTusd8(depositAmount)}`,
+      ringHeadline: "Vault Funded & Armed",
       title: `Funded $${formatTusd8(depositAmount)} & Armed Spend Limits`,
       statusPill: "Spend Rules Active",
-      amountPill: `+$${formatTusd8(depositAmount)} Funded`,
-      amountTone: "emerald",
       detail: `Added $${formatTusd8(depositAmount)} tUSD8 with zero gas and set a $0.25 per-payment cap with 3-strike auto-lockout.`,
       txHash: depJson.hash,
       blockNumber: depJson.blockNumber,
@@ -462,11 +522,11 @@ export default function HomePage() {
       });
       appendEntry({
         act: 1,
-        stageLabel: "Delivery Checked",
+        stageTone: "emerald",
+        ringAmount: `$${parsed1.quote.amountFormatted}`,
+        ringHeadline: "Vendor Paid (100/100)",
         title: "Good API Delivery ($0.05) — Verified Vendor Quote Checked",
         statusPill: "Vendor Paid",
-        amountPill: `$${parsed1.quote.amountFormatted}`,
-        amountTone: "emerald",
         detail: `Confirmed verified vendor "${parsed1.quote.payeeHandle}" quoting $${parsed1.quote.amountFormatted} with quality score >= ${parsed1.quote.minValidationScore}/100.`,
         wireSample: t1,
       });
@@ -484,11 +544,11 @@ export default function HomePage() {
       });
       appendEntry({
         act: 2,
-        stageLabel: "100% Refunded",
+        stageTone: "rose",
+        ringAmount: `+$${parsed2.quote.amountFormatted}`,
+        ringHeadline: "100% Refunded (12/100)",
         title: "Broken API Delivery ($0.08) — Instant Refund Rule Verified",
         statusPill: "100% Refunded",
-        amountPill: `+$${parsed2.quote.amountFormatted} Refund`,
-        amountTone: "rose",
         detail: `Checked $${parsed2.quote.amountFormatted} escrow terms: corrupted output scores 12/100 and returns 100% of funds to your vault automatically.`,
         wireSample: t2,
       });
@@ -514,12 +574,12 @@ export default function HomePage() {
 
       appendEntry({
         act: 3,
-        stageLabel: "Attack Blocked",
+        stageTone: "violet",
+        ringAmount: "$0.00",
+        ringHeadline: "Attack Blocked · Quantum Verified",
         title:
           "Hijacked AI & Stolen Key ($4.50) — Attack Quarantined & Quantum Recovery Verified",
         statusPill: "Attack Blocked",
-        amountPill: "$0.00 Lost",
-        amountTone: "rose",
         detail: `Blocked rogue $4.50 prompt injection (${j3.quarantine.matches.join(", ")}) and verified your 3,309-byte quantum-safe recovery signature live on-chain in ${liveEvm.elapsedMs}ms.`,
         wireSample: JSON.stringify(j3, null, 2),
       });
@@ -530,6 +590,7 @@ export default function HomePage() {
     existingTreasury?: Address,
   ): Promise<Address | undefined> {
     if (!bundle) return undefined;
+    setFocusedScenario(1);
     if (!canRelayWrite) {
       await runReadOnlyInspection(1);
       return undefined;
@@ -644,11 +705,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 1,
-      stageLabel: "Held in Escrow",
+      stageTone: "amber",
+      ringAmount: `$${quote.amountFormatted}`,
+      ringHeadline: `Invoice #${openJson.noteId} Held in Escrow`,
       title: `Invoice #${openJson.noteId} Funded — $${quote.amountFormatted} Held Safely in Escrow`,
       statusPill: "Held in Escrow",
-      amountPill: `$${quote.amountFormatted} Held`,
-      amountTone: "amber",
       detail: `Verified vendor "${quote.payeeHandle}" (${repScore}/100 reputation) and locked $${quote.amountFormatted} inside dedicated invoice vault ${shortHex(openJson.vault, 6, 4)}.`,
       txHash: openJson.hash,
       blockNumber: openJson.blockNumber,
@@ -696,11 +757,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 1,
-      stageLabel: "Vendor Paid",
+      stageTone: "emerald",
+      ringAmount: "$0.05",
+      ringHeadline: `Vendor Paid (${valJson.verdict?.score ?? 100}/100)`,
       title: `Delivery Checked (${valJson.verdict?.score ?? 100}/100) — $0.05 Paid to Vendor`,
       statusPill: "Vendor Paid",
-      amountPill: "$0.05 Paid",
-      amountTone: "emerald",
       detail: `API response passed format and speed checks in ${elapsedLatencyMs}ms. Escrow released payment automatically to "${quote.payeeHandle}".`,
       txHash: valJson.hash,
       blockNumber: valJson.blockNumber,
@@ -716,6 +777,7 @@ export default function HomePage() {
     existingTreasury?: Address,
   ): Promise<Address | undefined> {
     if (!bundle) return undefined;
+    setFocusedScenario(2);
     if (!canRelayWrite) {
       await runReadOnlyInspection(2);
       return undefined;
@@ -826,11 +888,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 2,
-      stageLabel: "Held in Escrow",
+      stageTone: "amber",
+      ringAmount: "$0.08",
+      ringHeadline: `Invoice #${openJson.noteId} Held in Escrow`,
       title: `Invoice #${openJson.noteId} Funded — $0.08 Held While Checking Output`,
       statusPill: "Held in Escrow",
-      amountPill: "$0.08 Held",
-      amountTone: "amber",
       detail: `Held $0.08 in escrow vault ${shortHex(openJson.vault, 6, 4)} for "${quote.payeeHandle}" awaiting quality verification.`,
       txHash: openJson.hash,
       blockNumber: openJson.blockNumber,
@@ -885,11 +947,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 2,
-      stageLabel: "100% Refunded",
+      stageTone: "rose",
+      ringAmount: "+$0.08",
+      ringHeadline: `100% Refunded (${valJson.verdict?.score ?? 12}/100)`,
       title: `Corrupted Output Caught (${valJson.verdict?.score ?? 12}/100) — $0.08 Refunded Instantly`,
       statusPill: "100% Refunded",
-      amountPill: "+$0.08 Refunded",
-      amountTone: "rose",
       detail: `Service returned broken JSON. Escrow returned 100% of your $0.08 straight back to your vault ($${formatTusd8(treasuryBalBefore)} → $${formatTusd8(treasuryBalAfter)}).`,
       txHash: valJson.hash,
       blockNumber: valJson.blockNumber,
@@ -903,6 +965,7 @@ export default function HomePage() {
 
   async function executeAct3(existingTreasury?: Address) {
     if (!bundle) return;
+    setFocusedScenario(3);
     if (!canRelayWrite) {
       await runReadOnlyInspection(3);
       return;
@@ -922,11 +985,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 3,
-      stageLabel: "Delivery Checked",
+      stageTone: "rose",
+      ringAmount: "$4.50",
+      ringHeadline: "Rogue Prompt Quarantined",
       title: "Hijacked Prompt Detected Before Signing ($4.50 Drain Flagged)",
       statusPill: "Attack Blocked",
-      amountPill: "$4.50 Blocked",
-      amountTone: "rose",
       detail: `Caught hidden transfer instruction (${poisonJson.quarantine.matches.join(", ")}) trying to send $4.50 to unverified wallet ${shortHex(ROGUE_INJECTION_WALLET, 6, 4)}.`,
       wireSample: JSON.stringify(poisonJson, null, 2),
       isBlockedAttack: true,
@@ -1028,11 +1091,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 3,
-      stageLabel: "Attack Blocked",
+      stageTone: "rose",
+      ringAmount: "0.00",
+      ringHeadline: `Agent Locked (${finalStrikes}/3 Strikes)`,
       title: `Rogue Agent Automatically Locked Out (${finalStrikes}/3 Strikes)`,
       statusPill: "Attack Blocked",
-      amountPill: "$0.00 Moved",
-      amountTone: "rose",
       detail: `Blocked $4.50 transfer (${POLICY_VIOLATION_LABELS[7]}) and froze the hijacked AI session key on-chain.`,
       txHash: lastStrikeHash,
       blockNumber: lastStrikeBlock,
@@ -1083,11 +1146,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 3,
-      stageLabel: "Attack Blocked",
+      stageTone: "rose",
+      ringAmount: "$0.00",
+      ringHeadline: "Stolen Key Rejected",
       title: "Stolen Standard Key Rejected Without Quantum-Proof Signature",
       statusPill: "Attack Blocked",
-      amountPill: "Takeover Blocked",
-      amountTone: "rose",
       detail: `Simulated attacker holding stolen owner key ${shortHex(cfoAcct.address, 6, 4)}. Vault rejected takeover (${theftJson.errorName ?? "MissingMLDSA65QuantumSeal"}).`,
       txHash: theftJson.minedRevertHash ?? undefined,
       blockNumber: theftJson.blockNumber ?? undefined,
@@ -1149,11 +1212,11 @@ export default function HomePage() {
 
     appendEntry({
       act: 3,
-      stageLabel: "Vault Recovered",
+      stageTone: "violet",
+      ringAmount: "3,309B",
+      ringHeadline: "Vault Recovered In-Place",
       title: "Vault Recovered In-Place with Quantum-Proof Signature",
       statusPill: "Quantum Lock Active",
-      amountPill: "Owner Replaced",
-      amountTone: "violet",
       detail: `Verified 3,309-byte ML-DSA-65 signature on-chain and rotated vault ownership to ${shortHex(bundle.rotatedOwner.address, 6, 4)} without moving your balance.`,
       txHash: rotJson.hash,
       blockNumber: rotJson.blockNumber,
@@ -1197,79 +1260,175 @@ export default function HomePage() {
     }
   }
 
+  const latestEntry = entries[entries.length - 1] ?? null;
+  const activeTone: "amber" | "emerald" | "rose" | "violet" = latestEntry
+    ? latestEntry.stageTone
+    : focusedScenario === 1
+      ? "emerald"
+      : focusedScenario === 2
+        ? "rose"
+        : "violet";
+  const activeRing = RING_THEME[activeTone];
+  const vaultBalFormatted = treasurySnap
+    ? formatTusd8(treasurySnap.balanceRaw)
+    : "1.15";
+
+  const previewRingValue = latestEntry
+    ? latestEntry.ringAmount
+    : focusedScenario === 1
+      ? "$0.05"
+      : focusedScenario === 2
+        ? "$0.08"
+        : "$4.50";
+  const previewRingLabel = latestEntry
+    ? latestEntry.ringHeadline
+    : focusedScenario === 1
+      ? "Ready · Verified Payout"
+      : focusedScenario === 2
+        ? "Ready · Auto-Refund Check"
+        : "Ready · 3-Strike & Quantum Lock";
+
   return (
     <main className="mx-auto max-w-6xl px-4 sm:px-6">
-      {/* 1. CENTERED FLAGSHIP HERO */}
-      <section className="flex flex-col items-center pt-16 pb-14 text-center">
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-4 py-1.5 text-xs font-semibold text-white/85">
-          <span
-            className="h-2 w-2 rounded-full bg-[#34d399] shadow-[0_0_10px_#34d399]"
-            aria-hidden="true"
-          />
-          <span>Live on QDay Aevum · 7 Verified Contracts</span>
+      {/* 1. LUMINOUS CENTERED HERO + LAYERED FLOATING PRODUCT SHOWCASE */}
+      <section className="flex flex-col items-center pt-14 pb-2 text-center sm:pt-18">
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/14 bg-white/[0.07] px-4 py-1.5 text-xs font-semibold text-white/90 shadow-[0_4px_20px_rgba(0,0,0,0.25)] backdrop-blur-md">
+          <ShieldCheck size={14} className="text-[#a5b4fc]" />
+          <span>
+            Live on QDay Aevum{" "}
+            <span className="text-white/60">· 7 Verified Contracts</span>
+          </span>
         </div>
 
-        <h1 className="mt-6 max-w-4xl font-display text-5xl leading-[0.98] font-bold tracking-[-0.025em] text-white sm:text-6xl md:text-[72px]">
+        <h1 className="mt-6 max-w-4xl font-display text-5xl leading-[0.98] font-bold tracking-[-0.03em] text-white sm:text-6xl md:text-[74px]">
           Only pay when it works.
         </h1>
 
-        <p className="mt-6 max-w-2xl font-sans text-base leading-relaxed text-white/72 sm:text-lg">
-          Qlear holds every AI and API payment in automatic escrow, checks the
-          delivery before releasing money, and refunds you instantly if the
-          service fails.
+        <p className="mt-5 max-w-xl font-sans text-base leading-relaxed text-white/74 sm:text-lg">
+          Hold AI and API payments in automatic escrow, verify delivery on-chain,
+          and get refunded instantly if a service fails.
         </p>
 
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+        <div className="mt-8 flex flex-col items-center gap-3">
           <a
             href="#live-demo"
-            className="btn-pill-white min-h-12 px-7 py-3 text-sm sm:text-base"
+            className="btn-pill-white min-h-13 px-9 py-3.5 text-sm sm:text-base"
           >
             <span>Try 1-Click Live Demo</span>
+            <ArrowRight size={16} strokeWidth={2.3} aria-hidden="true" />
           </a>
 
           <Link
             href="/notes"
-            className="btn-pill-glass min-h-12 px-6 py-3 text-sm sm:text-base"
+            className="text-xs font-medium text-[#b8b5ff] underline decoration-[#b8b5ff]/45 underline-offset-4 transition-colors hover:text-white"
           >
-            <span>Explore Invoices →</span>
+            Explore Invoices &amp; Early Cashout
           </Link>
         </div>
+
+        <HeroProductStage
+          vaultBalanceFormatted={vaultBalFormatted}
+          networkLabel={
+            net.key === "fork" ? "Local Sandbox 440050" : "QDay Aevum 44005"
+          }
+        />
       </section>
 
-      {/* 2. INTERACTIVE 1-CLICK LIVE DEMO (#live-demo) */}
+      {/* 2. SWEEPING CONCENTRIC V-CHEVRON DIVIDER + PROOF BAR */}
+      <VChevronDivider showProofBar />
+
+      {/* 3. TWO-COLUMN SPLIT-STAGE INTERACTIVE LIVE DEMO (#live-demo) */}
       <section
         id="live-demo"
-        aria-label="Interactive 1-click live demo"
-        className="scroll-mt-24 pb-12"
+        aria-label="Interactive live escrow simulator"
+        className="scroll-mt-24 py-12 sm:py-16"
       >
-        <div className="glass-card relative overflow-hidden p-6 sm:p-8 md:p-10">
-          <div className="flex flex-col justify-between gap-6 border-b border-white/8 pb-7 lg:flex-row lg:items-end">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wider text-[#a371f4] uppercase">
-                <span>Interactive Sandbox &amp; Testnet Runner</span>
-                {treasurySnap && (
-                  <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-white/75 normal-case tabular-nums">
-                    Vault Balance: ${formatTusd8(treasurySnap.balanceRaw)}
-                  </span>
-                )}
-              </div>
-              <h2 className="mt-2 font-display text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl">
-                Try it live — no wallet needed
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/72 sm:text-[15px]">
-                Click once to run real transactions through our sponsored
-                testnet relayer, or switch to Local Sandbox in the header.
-              </p>
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Left Column: Two-Tone Headline + 3 Clean Scenario Rows + CTA */}
+          <div className="lg:col-span-5">
+            <div className="inline-flex flex-wrap items-center gap-2.5">
+              <span className="font-display text-base font-bold text-white">
+                Qlear <span className="text-[#6ee763]">Live</span>
+              </span>
+              <span className="rounded-full bg-[#22c55e]/22 px-2.5 py-0.5 text-[11px] font-semibold text-[#6ee763]">
+                No Wallet Needed
+              </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <h2 className="mt-3 font-display text-4xl leading-[1.03] font-bold tracking-[-0.028em] text-white sm:text-5xl">
+              Run a real payment. Watch it{" "}
+              <span className="text-[#6ee763]">check itself.</span>
+            </h2>
+
+            <p className="mt-4 text-sm leading-relaxed text-white/68 sm:text-base">
+              Click once to execute all three live escrow, instant-refund, and
+              quantum-recovery paths through our sponsored relayer—or pick any
+              scenario below.
+            </p>
+
+            {/* 3 De-Cluttered Interactive Scenario Selector Rows */}
+            <div className="mt-6 divide-y divide-white/8 border-y border-white/10">
+              {SCENARIO_ROWS.map((row) => {
+                const isFocused = focusedScenario === row.act;
+                const isRunning = busyAct === row.act;
+                return (
+                  <div
+                    key={row.act}
+                    onClick={() => setFocusedScenario(row.act)}
+                    className={`group flex cursor-pointer items-center justify-between gap-3 py-4 transition-colors ${
+                      isFocused ? "opacity-100" : "opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full transition-transform group-hover:scale-110"
+                        style={{
+                          backgroundColor: row.accent,
+                          boxShadow: isFocused
+                            ? `0 0 10px ${row.accent}`
+                            : "none",
+                        }}
+                      />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display text-base font-bold text-white">
+                            {row.title}
+                          </span>
+                          <span className="mono text-xs font-semibold text-white/60 tabular-nums">
+                            {row.amount}
+                          </span>
+                        </div>
+                        <p className="m-0 mt-0.5 text-xs leading-relaxed text-white/60">
+                          {row.summary}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!keysReady || Boolean(busyAct)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleRunTheatre(row.act);
+                      }}
+                      className="btn-pill-glass shrink-0 px-3.5 py-1.5 text-xs"
+                    >
+                      {isRunning ? "Running..." : "Run"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={!keysReady || Boolean(busyAct)}
                 onClick={() => void handleRunTheatre("all")}
-                className="btn-pill-accent min-h-12 px-6 py-3 text-sm"
+                className="btn-pill-accent min-h-12 px-7 py-3 text-sm sm:text-base"
               >
-                <Play size={15} fill="currentColor" aria-hidden="true" />
+                <Play size={14} fill="currentColor" aria-hidden="true" />
                 <span>
                   {busyAct === "all"
                     ? "Running Live 3-Step Demo..."
@@ -1289,680 +1448,476 @@ export default function HomePage() {
                   </button>
                 )}
             </div>
+
+            <p className="mt-3 text-xs text-white/46">
+              Active vault reserve:{" "}
+              <strong className="mono text-white/80 tabular-nums">
+                ${vaultBalFormatted} tUSD8
+              </strong>{" "}
+              · Sponsored gasless session
+            </p>
           </div>
 
-          {/* 3 Plain-English SaaS Scenarios */}
-          <div className="mt-7 grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {/* Scenario 1 */}
-            <div className="glass-subcard flex flex-col justify-between p-5 transition-colors hover:border-white/16">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-white/46">
-                    01 · Escrow Payout
-                  </span>
-                  <StatusPill status="Vendor Paid" />
-                </div>
-                <h3 className="mt-3 font-display text-xl font-bold text-white">
-                  Good API Delivery ($0.05)
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/72">
-                  Payment held → Quality verified → Vendor paid automatically.
-                </p>
-
-                <div className="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-white/70">
-                    Held in Escrow
-                  </span>
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-white/70">
-                    Delivery Checked
-                  </span>
-                  <span className="rounded-full border border-[#34d399]/25 bg-[#34d399]/10 px-2.5 py-1 text-[#34d399]">
-                    Vendor Paid
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={!keysReady || Boolean(busyAct)}
-                onClick={() => void handleRunTheatre(1)}
-                className="btn-pill-glass mt-6 min-h-10 w-full px-4 py-2 text-xs sm:text-sm"
-              >
-                {busyAct === 1 ? "Running..." : "Run Good Delivery ($0.05)"}
-              </button>
-            </div>
-
-            {/* Scenario 2 */}
-            <div className="glass-subcard flex flex-col justify-between p-5 transition-colors hover:border-white/16">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-white/46">
-                    02 · Instant Refund
-                  </span>
-                  <StatusPill status="100% Refunded" />
-                </div>
-                <h3 className="mt-3 font-display text-xl font-bold text-white">
-                  Broken API Delivery ($0.08)
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/72">
-                  Payment held → Corrupted output caught → 100% refunded to your
-                  vault.
-                </p>
-
-                <div className="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-white/70">
-                    Held in Escrow
-                  </span>
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-white/70">
-                    Delivery Checked
-                  </span>
-                  <span className="rounded-full border border-[#fb7185]/25 bg-[#fb7185]/10 px-2.5 py-1 text-[#fb7185]">
-                    100% Refunded
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={!keysReady || Boolean(busyAct)}
-                onClick={() => void handleRunTheatre(2)}
-                className="btn-pill-glass mt-6 min-h-10 w-full px-4 py-2 text-xs sm:text-sm"
-              >
-                {busyAct === 2 ? "Running..." : "Run Broken Delivery ($0.08)"}
-              </button>
-            </div>
-
-            {/* Scenario 3 */}
-            <div className="glass-subcard flex flex-col justify-between p-5 transition-colors hover:border-white/16">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-white/46">
-                    03 · Quantum Recovery
-                  </span>
-                  <StatusPill status="Attack Blocked" />
-                </div>
-                <h3 className="mt-3 font-display text-xl font-bold text-white">
-                  Hijacked AI &amp; Stolen Key ($4.50)
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/72">
-                  Rogue transfer blocked after 3 strikes → Stolen key rejected →
-                  Vault recovered with a quantum-proof signature.
-                </p>
-
-                <div className="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                  <span className="rounded-full border border-[#fb7185]/25 bg-[#fb7185]/10 px-2.5 py-1 text-[#fb7185]">
-                    Attack Blocked
-                  </span>
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-white/70">
-                    Key Rejected
-                  </span>
-                  <span className="rounded-full border border-[#a371f4]/30 bg-[#a371f4]/14 px-2.5 py-1 text-[#d8b4fe]">
-                    Vault Recovered
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={!keysReady || Boolean(busyAct)}
-                onClick={() => void handleRunTheatre(3)}
-                className="btn-pill-glass mt-6 min-h-10 w-full px-4 py-2 text-xs sm:text-sm"
-              >
-                {busyAct === 3 ? "Running..." : "Run Attack & Recovery ($4.50)"}
-              </button>
-            </div>
-          </div>
-
-          {errorBanner && (
+          {/* Right Column: Bespoke Live Escrow Settlement Stage */}
+          <div className="relative lg:col-span-7">
+            {/* Ambient Stage Halo Shifting with Active Settlement State */}
             <div
-              role="alert"
-              className="mt-5 rounded-2xl border border-[#fb7185]/30 bg-[#fb7185]/12 px-4 py-3 text-xs text-[#fb7185]"
-            >
-              <strong>Notice:</strong> {errorBanner}
-            </div>
-          )}
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-4 rounded-full opacity-45 blur-[70px] transition-colors duration-500"
+              style={{
+                background: `radial-gradient(circle, ${activeRing.glow} 0%, rgba(5,4,9,0) 72%)`,
+              }}
+            />
 
-          {/* Clean Human Status Feed */}
-          <div className="mt-7 rounded-2xl border border-white/8 bg-[#06050a]/75 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold tracking-wider text-white/46 uppercase">
-                  Live Payment Activity
-                </span>
-                {entries.length > 0 && (
-                  <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 font-mono text-[11px] text-white/75 tabular-nums">
-                    {entries.length} events
+            <div className="glass-card relative z-10 overflow-hidden p-6 sm:p-8">
+              {/* Top Circular SVG Settlement Ring + Live State Readout */}
+              <div className="flex flex-col items-center gap-6 border-b border-white/8 pb-6 sm:flex-row">
+                <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
+                  <svg
+                    viewBox="0 0 180 180"
+                    className="h-full w-full -rotate-90"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="90"
+                      cy="90"
+                      r="76"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.08)"
+                      strokeWidth="5"
+                    />
+                    <circle
+                      cx="90"
+                      cy="90"
+                      r="76"
+                      fill="none"
+                      stroke={activeRing.stroke}
+                      strokeWidth="5.5"
+                      strokeLinecap="round"
+                      strokeDasharray={activeRing.dash}
+                      style={{
+                        filter: `drop-shadow(0 0 10px ${activeRing.glow})`,
+                        transition:
+                          "stroke 300ms ease, stroke-dasharray 420ms ease",
+                      }}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="font-display text-2xl font-bold text-white tabular-nums">
+                      {previewRingValue}
+                    </span>
+                    <span
+                      className="mt-0.5 text-[10px] font-semibold"
+                      style={{ color: activeRing.stroke }}
+                    >
+                      {busyAct ? "Executing..." : activeRing.badge}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex-1 text-center sm:text-left">
+                  <div className="text-xs font-semibold tracking-wider text-white/46 uppercase">
+                    Live Escrow Settlement Stage
+                  </div>
+                  <div className="mt-1 font-display text-2xl font-bold text-white">
+                    {previewRingLabel}
+                  </div>
+                  <p className="m-0 mt-1.5 text-xs leading-relaxed text-white/65 sm:text-sm">
+                    {latestEntry
+                      ? latestEntry.detail
+                      : "Every step verifies vendor identity, locks funds in a dedicated ERC-6551 escrow vault, and settles or refunds on-chain."}
+                  </p>
+                </div>
+              </div>
+
+              {errorBanner && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-2xl border border-[#fb7185]/30 bg-[#fb7185]/12 px-4 py-3 text-xs text-[#fb7185]"
+                >
+                  <strong>Notice:</strong> {errorBanner}
+                </div>
+              )}
+
+              {/* Live Event Stream */}
+              <div className="mt-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold tracking-wider text-white/46 uppercase">
+                    Verified Event Stream{" "}
+                    {entries.length > 0 ? `(${entries.length})` : ""}
                   </span>
+                  {entries.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEntries([]);
+                        setExpandedWireIds({});
+                      }}
+                      className="cursor-pointer text-xs font-medium text-white/50 hover:text-white"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {entries.length === 0 ? (
+                  <div className="py-7 text-center text-sm text-white/50">
+                    Press{" "}
+                    <strong className="text-white">
+                      Run Live 3-Step Demo
+                    </strong>{" "}
+                    on the left to stream live escrow locks, automatic refunds,
+                    and quantum key recovery receipts here.
+                  </div>
+                ) : (
+                  <ol
+                    className="m-0 mt-3 max-h-80 list-none divide-y divide-white/8 overflow-y-auto p-0 pr-1"
+                    aria-live="polite"
+                  >
+                    {entries.map((item) => {
+                      const txLink = item.txHash
+                        ? explorerTxUrl(item.txHash, net.chain.id)
+                        : null;
+                      return (
+                        <li
+                          key={item.id}
+                          className="py-3 first:pt-1 last:pb-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                                  item.isBlockedAttack
+                                    ? "bg-[#fb7185]/18 text-[#fb7185]"
+                                    : "bg-[#6ee763]/18 text-[#6ee763]"
+                                }`}
+                              >
+                                {item.isBlockedAttack ? (
+                                  <Lock size={11} />
+                                ) : (
+                                  <Check size={12} strokeWidth={2.6} />
+                                )}
+                              </span>
+                              <span className="text-xs font-semibold text-white sm:text-sm">
+                                {item.title}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 pl-7 sm:pl-0">
+                              {item.statusPill && (
+                                <StatusPill status={item.statusPill} />
+                              )}
+                              {txLink && (
+                                <a
+                                  href={txLink}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#c7d2fe] no-underline hover:underline"
+                                >
+                                  <span>View Receipt</span>
+                                  <ArrowUpRight size={12} aria-hidden="true" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
                 )}
               </div>
 
-              {entries.length > 0 && (
+              {/* Collapsed Technical Details & On-Chain Receipts */}
+              <div className="mt-4 border-t border-white/8 pt-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setEntries([]);
-                    setExpandedWireIds({});
-                  }}
-                  className="cursor-pointer rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-white/65 hover:bg-white/[0.1] hover:text-white"
+                  onClick={() => setShowTechDetails((v) => !v)}
+                  aria-expanded={showTechDetails}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 py-1 text-left text-xs font-semibold text-white/55 transition-colors hover:text-white"
                 >
-                  Clear
+                  <span>
+                    Technical Details &amp; On-Chain Receipts (Session Keys, Tx
+                    Hashes &amp; Raw JSON)
+                  </span>
+                  <ChevronDown
+                    size={15}
+                    className={`shrink-0 transition-transform duration-200 ${
+                      showTechDetails ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
-              )}
-            </div>
 
-            {entries.length === 0 ? (
-              <div className="py-8 text-center text-sm text-white/55">
-                Click <strong className="text-white">Run Live 3-Step Demo</strong>{" "}
-                above (or pick any single card) to watch escrow verification,
-                instant refunds, and quantum-safe vault recovery live.
-              </div>
-            ) : (
-              <ol
-                className="m-0 mt-4 list-none divide-y divide-white/8 p-0"
-                aria-live="polite"
-              >
-                {entries.map((item) => {
-                  const txLink = item.txHash
-                    ? explorerTxUrl(item.txHash, net.chain.id)
-                    : null;
-                  return (
-                    <li key={item.id} className="py-3.5 first:pt-1 last:pb-1">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                              item.isBlockedAttack
-                                ? "bg-[#fb7185]/16 text-[#fb7185]"
-                                : "bg-[#34d399]/16 text-[#34d399]"
-                            }`}
-                          >
-                            {item.isBlockedAttack ? (
-                              <Lock size={12} />
-                            ) : (
-                              <Check size={13} strokeWidth={2.5} />
-                            )}
-                          </span>
-                          <div>
-                            <div className="text-sm font-semibold text-white">
-                              {item.title}
-                            </div>
-                            <p className="m-0 mt-0.5 text-xs leading-relaxed text-white/65">
-                              {item.detail}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 pl-9 sm:pl-0">
-                          {item.statusPill && (
-                            <StatusPill status={item.statusPill} />
-                          )}
-                          {txLink && (
-                            <a
-                              href={txLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.05] px-3 py-1 text-xs font-semibold text-white/80 no-underline transition-colors hover:border-white/24 hover:text-white"
-                            >
-                              <span>View Receipt</span>
-                              <ArrowUpRight size={12} aria-hidden="true" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-
-            {/* Collapsible Technical Details & On-Chain Receipts for Judges */}
-            <div className="mt-4 border-t border-white/8 pt-3">
-              <button
-                type="button"
-                onClick={() => setShowTechDetails((v) => !v)}
-                aria-expanded={showTechDetails}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 py-1.5 text-left text-xs font-semibold text-white/60 transition-colors hover:text-white"
-              >
-                <span>
-                  Technical Details &amp; On-Chain Receipts (Session Keys, Tx
-                  Hashes &amp; Raw Payloads)
-                </span>
-                <ChevronDown
-                  size={15}
-                  className={`transition-transform duration-200 ${
-                    showTechDetails ? "rotate-180" : ""
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-
-              {showTechDetails && (
-                <div className="mt-3 flex flex-col gap-4 rounded-2xl border border-white/8 bg-[#0f0c1a] p-4 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="m-0 max-w-xl text-xs text-white/60">
-                      Ephemeral ECDSA + NIST FIPS 204{" "}
-                      <code className="mono text-white/85">ML-DSA-65</code> keys
-                      generated locally in your browser (1,952-byte public key ·
-                      3,309-byte signature).
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={!keysReady || Boolean(busyAct)}
-                        onClick={() => void handleLivePqcProbe()}
-                        className="btn-pill-glass px-3.5 py-1.5 text-xs"
-                      >
-                        {busyAct === "pqc"
-                          ? "Verifying..."
-                          : "Verify Quantum Key On-Chain"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!keysReady || Boolean(busyAct)}
-                        onClick={() => {
-                          regenerateKeys();
-                          setPqcLiveProbe(null);
-                          setTreasurySnap(null);
-                        }}
-                        className="btn-pill-glass px-3.5 py-1.5 text-xs"
-                      >
-                        <RefreshCw size={12} aria-hidden="true" />
-                        <span>New Session Key</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {bundle && (
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                      <div className="rounded-xl border border-white/8 bg-[#11131d] p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-white/46">
-                            Agent Session
-                          </span>
-                          <CopyButton
-                            value={bundle.agentSession.address}
-                            label="Copy"
-                            className="min-h-6 px-2 py-0.5 text-[10px]"
-                          />
-                        </div>
-                        <div className="mono mt-1 font-semibold text-white/85 tabular-nums">
-                          {shortHex(bundle.agentSession.address, 8, 6)}
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-white/8 bg-[#11131d] p-3">
-                        <span className="text-[11px] text-white/46">
-                          Owner → Recovery Key
-                        </span>
-                        <div className="mono mt-1 font-semibold text-white/85 tabular-nums">
-                          {shortHex(bundle.cfoOwner.address, 6, 4)} →{" "}
-                          <span className="text-[#34d399]">
-                            {shortHex(bundle.rotatedOwner.address, 6, 4)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-white/8 bg-[#11131d] p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-white/46">
-                            ML-DSA-65 Key Hash
-                          </span>
-                          <CopyButton
-                            value={bundle.pqc.publicKeyHash}
-                            label="Copy"
-                            className="min-h-6 px-2 py-0.5 text-[10px]"
-                          />
-                        </div>
-                        <div className="mono mt-1 font-semibold text-white/85 tabular-nums">
-                          {shortHex(bundle.pqc.publicKeyHash, 8, 6)}
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-white/8 bg-[#11131d] p-3">
-                        <span className="text-[11px] text-white/46">
-                          Active Network
-                        </span>
-                        <div className="mono mt-1 font-semibold text-white/85 tabular-nums">
-                          Chain {net.chain.id}
-                          {telemetry.verifiedBatch !== null
-                            ? ` · Batch #${telemetry.verifiedBatch.toLocaleString("en-US")}`
-                            : ""}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {pqcLiveProbe && (
-                    <div
-                      role="status"
-                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
-                        pqcLiveProbe.valid
-                          ? "border-[#34d399]/30 bg-[#34d399]/10 text-[#34d399]"
-                          : "border-[#fb7185]/30 bg-[#fb7185]/10 text-[#fb7185]"
-                      }`}
-                    >
-                      <span>
-                        On-chain ML-DSA-65 check ({OFFICIAL_MLDSA65_VERIFIER}):{" "}
-                        <strong>
-                          {pqcLiveProbe.valid
-                            ? `Valid (3,309B verified in ${pqcLiveProbe.elapsedMs}ms)`
-                            : `Rejected (${pqcLiveProbe.error ?? "false"})`}
-                        </strong>
+                {showTechDetails && (
+                  <div className="mt-3 flex flex-col gap-3.5 rounded-2xl border border-white/8 bg-[#07060d] p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-white/60">
+                        Browser session ECDSA +{" "}
+                        <code className="mono text-white/85">ML-DSA-65</code>{" "}
+                        (1,952B pk · 3,309B sig)
                       </span>
-                      {explorerAddressUrl(
-                        pqcLiveProbe.verifierAddress,
-                        44005,
-                      ) && (
-                        <a
-                          href={
-                            explorerAddressUrl(
-                              pqcLiveProbe.verifierAddress,
-                              44005,
-                            )!
-                          }
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-white underline"
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={!keysReady || Boolean(busyAct)}
+                          onClick={() => void handleLivePqcProbe()}
+                          className="btn-pill-glass px-3 py-1 text-xs"
                         >
-                          Verifier Contract <ArrowUpRight size={12} />
-                        </a>
-                      )}
-                    </div>
-                  )}
-
-                  {entries.some(
-                    (e) => e.txHash || e.gasUsed || e.wireSample,
-                  ) && (
-                    <div className="flex flex-col gap-2 border-t border-white/8 pt-3">
-                      <div className="text-[11px] font-semibold tracking-wider text-white/46 uppercase">
-                        Raw Receipts &amp; HTTP x402 Payloads
+                          {busyAct === "pqc"
+                            ? "Verifying..."
+                            : "Verify ML-DSA-65 On-Chain"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!keysReady || Boolean(busyAct)}
+                          onClick={() => {
+                            regenerateKeys();
+                            setPqcLiveProbe(null);
+                            setTreasurySnap(null);
+                          }}
+                          className="btn-pill-glass px-3 py-1 text-xs"
+                        >
+                          <RefreshCw size={11} aria-hidden="true" />
+                          <span>Rotate Key</span>
+                        </button>
                       </div>
-                      {entries.map((item) => {
-                        if (!item.txHash && !item.wireSample) return null;
-                        const wireOpen = Boolean(expandedWireIds[item.id]);
-                        return (
-                          <div
-                            key={`tech-${item.id}`}
-                            className="rounded-xl border border-white/8 bg-[#11131d] p-3"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-white/85">
-                                {item.title}
-                              </span>
-                              <div className="mono flex flex-wrap items-center gap-3 text-[11px] text-white/55 tabular-nums">
-                                {item.txHash && (
-                                  <span>
-                                    tx: {shortHex(item.txHash, 10, 8)}
-                                  </span>
-                                )}
-                                {item.blockNumber && (
-                                  <span>
-                                    block #
-                                    {Number(item.blockNumber).toLocaleString(
-                                      "en-US",
-                                    )}
-                                  </span>
-                                )}
-                                {item.gasUsed && (
-                                  <span>
-                                    {Number(item.gasUsed).toLocaleString(
-                                      "en-US",
-                                    )}{" "}
-                                    gas
-                                  </span>
-                                )}
-                                {item.wireSample && (
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleWirePayload(item.id)}
-                                    className="cursor-pointer rounded-full border border-white/12 bg-white/[0.05] px-2.5 py-0.5 font-sans text-[11px] text-white/80 hover:text-white"
-                                  >
-                                    {wireOpen ? "Hide JSON" : "Show JSON"}
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                            {item.wireSample && wireOpen && (
-                              <pre className="m-0 mt-2 overflow-x-auto rounded-lg border border-white/8 bg-[#06050a] p-3 font-mono text-[11px] text-white/80">
-                                {item.wireSample}
-                              </pre>
-                            )}
-                          </div>
-                        );
-                      })}
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {bundle && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="rounded-xl border border-white/8 bg-white/[0.03] p-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] text-white/46">
+                              Agent Session
+                            </span>
+                            <CopyButton
+                              value={bundle.agentSession.address}
+                              label="Copy"
+                              className="min-h-6 px-2 py-0.5 text-[10px]"
+                            />
+                          </div>
+                          <div className="mono mt-1 font-semibold text-white/85 tabular-nums">
+                            {shortHex(bundle.agentSession.address, 8, 6)}
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-white/8 bg-white/[0.03] p-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] text-white/46">
+                              ML-DSA-65 Key Hash
+                            </span>
+                            <CopyButton
+                              value={bundle.pqc.publicKeyHash}
+                              label="Copy"
+                              className="min-h-6 px-2 py-0.5 text-[10px]"
+                            />
+                          </div>
+                          <div className="mono mt-1 font-semibold text-white/85 tabular-nums">
+                            {shortHex(bundle.pqc.publicKeyHash, 8, 6)}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {pqcLiveProbe && (
+                      <div
+                        role="status"
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                          pqcLiveProbe.valid
+                            ? "border-[#6ee763]/30 bg-[#6ee763]/10 text-[#6ee763]"
+                            : "border-[#fb7185]/30 bg-[#fb7185]/10 text-[#fb7185]"
+                        }`}
+                      >
+                        <span>
+                          On-chain ML-DSA-65 ({OFFICIAL_MLDSA65_VERIFIER}):{" "}
+                          <strong>
+                            {pqcLiveProbe.valid
+                              ? `Valid (${pqcLiveProbe.elapsedMs}ms)`
+                              : `Rejected (${pqcLiveProbe.error ?? "false"})`}
+                          </strong>
+                        </span>
+                        {explorerAddressUrl(
+                          pqcLiveProbe.verifierAddress,
+                          44005,
+                        ) && (
+                          <a
+                            href={
+                              explorerAddressUrl(
+                                pqcLiveProbe.verifierAddress,
+                                44005,
+                              )!
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-white underline"
+                          >
+                            Verifier <ArrowUpRight size={11} />
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {entries.some(
+                      (e) => e.txHash || e.gasUsed || e.wireSample,
+                    ) && (
+                      <div className="flex flex-col gap-2 border-t border-white/8 pt-2.5">
+                        {entries.map((item) => {
+                          if (!item.txHash && !item.wireSample) return null;
+                          const wireOpen = Boolean(expandedWireIds[item.id]);
+                          return (
+                            <div
+                              key={`tech-${item.id}`}
+                              className="rounded-xl border border-white/8 bg-white/[0.03] p-2.5"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-medium text-white/85">
+                                  {item.detail}
+                                </span>
+                                <div className="mono flex flex-wrap items-center gap-2.5 text-[11px] text-white/55 tabular-nums">
+                                  {item.txHash && (
+                                    <span>
+                                      {shortHex(item.txHash, 8, 6)}
+                                    </span>
+                                  )}
+                                  {item.gasUsed && (
+                                    <span>
+                                      {Number(item.gasUsed).toLocaleString(
+                                        "en-US",
+                                      )}{" "}
+                                      gas
+                                    </span>
+                                  )}
+                                  {item.wireSample && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        toggleWirePayload(item.id)
+                                      }
+                                      className="cursor-pointer rounded-full border border-white/12 px-2 py-0.5 font-sans text-[10px] text-white/80"
+                                    >
+                                      {wireOpen ? "Hide JSON" : "JSON"}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              {item.wireSample && wireOpen && (
+                                <pre className="m-0 mt-2 overflow-x-auto rounded-lg bg-[#050409] p-2.5 font-mono text-[11px] text-white/80">
+                                  {item.wireSample}
+                                </pre>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. THREE ALTERNATING SAAS FEATURE CHAPTERS */}
-      {/* Chapter 1: Automatic Escrow */}
+      {/* 4. THREE DRAMATIC ALTERNATING CHAPTERS OVER V-BEAM FLOOR GLOWS */}
+      {/* Chapter 1 */}
       <section className="grid grid-cols-1 items-center gap-10 py-16 sm:py-24 lg:grid-cols-12">
-        <div className="lg:col-span-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#34d399]/25 bg-[#34d399]/10 px-3.5 py-1 text-xs font-semibold text-[#34d399]">
-            Automatic Escrow
+        <div className="lg:col-span-5">
+          <div className="inline-flex items-center gap-2">
+            <span className="font-display text-base font-bold text-white">
+              Qlear <span className="text-[#6ee763]">Escrow</span>
+            </span>
           </div>
-          <h2 className="mt-4 font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] text-white sm:text-5xl">
-            Every payment checks its own work.
+          <h2 className="mt-3 font-display text-4xl leading-[1.03] font-bold tracking-[-0.028em] text-white sm:text-5xl">
+            Every payment checks its{" "}
+            <span className="text-[#6ee763]">own work.</span>
           </h2>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-white/72">
-            Standard transfers are final the second you hit send. Qlear places
-            each payment in its own escrow vault, verifies the vendor&apos;s
-            identity and response automatically, and only releases money when
-            the output matches what was promised.
+          <p className="mt-4 max-w-md text-base leading-relaxed text-white/70">
+            Standard transfers are irreversible the moment you send them. Qlear
+            locks each payment in a dedicated escrow vault, checks the API
+            delivery automatically, and refunds 100% if the output fails.
           </p>
         </div>
 
-        <div className="lg:col-span-6">
-          <div className="glass-card relative overflow-hidden p-6 sm:p-8">
-            <div className="flex items-center justify-between border-b border-white/8 pb-4">
-              <div>
-                <div className="text-xs font-medium text-white/46">
-                  Escrowed API Payment
-                </div>
-                <div className="mt-0.5 font-sans text-base font-semibold text-white">
-                  alpha-data.qday · Market Feed
-                </div>
-              </div>
-              <span className="kpi-value text-2xl text-white">$0.10</span>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3">
-              <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-[#11131d] px-4 py-3 text-xs sm:text-sm">
-                <span className="font-medium text-white/85">
-                  1. Held in dedicated escrow vault
-                </span>
-                <StatusPill status="Held in Escrow" />
-              </div>
-              <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-[#11131d] px-4 py-3 text-xs sm:text-sm">
-                <span className="font-medium text-white/85">
-                  2. JSON format &amp; latency checked (99/100)
-                </span>
-                <StatusPill status="Verified" />
-              </div>
-              <div className="flex items-center justify-between rounded-2xl border border-[#34d399]/25 bg-[#34d399]/8 px-4 py-3 text-xs sm:text-sm">
-                <span className="font-semibold text-white">
-                  3. Released automatically to vendor
-                </span>
-                <span className="mono font-semibold text-[#34d399] tabular-nums">
-                  $0.09975 Paid
-                </span>
-              </div>
-            </div>
-          </div>
+        <div className="lg:col-span-7">
+          <EscrowVerificationScene />
         </div>
       </section>
 
-      {/* Chapter 2: Instant Cashout */}
+      {/* Chapter 2 */}
       <section className="grid grid-cols-1 items-center gap-10 py-16 sm:py-24 lg:grid-cols-12">
-        <div className="order-2 lg:order-1 lg:col-span-6">
-          <div className="glass-card relative overflow-hidden p-6 sm:p-8">
-            <div className="flex items-center justify-between border-b border-white/8 pb-4">
-              <div>
-                <div className="text-xs font-medium text-white/46">
-                  Escrow Invoice #4
-                </div>
-                <div className="mt-0.5 font-sans text-base font-semibold text-white">
-                  Early Cashout Offer
-                </div>
-              </div>
-              <StatusPill status="Waiting for Delivery" />
-            </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-white/8 bg-[#11131d] p-4">
-                <div className="text-xs text-white/46">Locked Face Value</div>
-                <div className="kpi-value mt-1.5 text-2xl text-white/80">
-                  $0.200
-                </div>
-                <div className="mt-1 text-[11px] text-white/46">
-                  Settles after check
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-[#a371f4]/35 bg-[linear-gradient(169deg,rgba(92,108,246,0.18)_0%,rgba(163,113,244,0.14)_100%)] p-4">
-                <div className="text-xs text-white/80">Instant Cash Today</div>
-                <div className="kpi-value mt-1.5 text-2xl text-white">
-                  $0.196
-                </div>
-                <div className="mt-1 text-[11px] text-[#34d399]">
-                  Paid upfront in 1 click
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-2xl border border-white/8 bg-[#11131d] px-4 py-3 text-xs text-white/70">
-              Vendor receives <strong className="text-white">$0.196</strong>{" "}
-              immediately; the full{" "}
-              <strong className="text-white">$0.200</strong> escrow settles to
-              the new invoice holder once delivery passes check.
-            </div>
-          </div>
+        <div className="order-2 lg:order-1 lg:col-span-7">
+          <InstantCashoutScene />
         </div>
 
-        <div className="order-1 lg:order-2 lg:col-span-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#a371f4]/30 bg-[#a371f4]/14 px-3.5 py-1 text-xs font-semibold text-[#d8b4fe]">
-            Instant Cashout
+        <div className="order-1 lg:order-2 lg:col-span-5">
+          <div className="inline-flex items-center gap-2">
+            <span className="font-display text-base font-bold text-white">
+              Qlear <span className="text-[#6ee763]">Cashout</span>
+            </span>
           </div>
-          <h2 className="mt-4 font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] text-white sm:text-5xl">
-            Turn unpaid invoices into cash today.
+          <h2 className="mt-3 font-display text-4xl leading-[1.03] font-bold tracking-[-0.028em] text-white sm:text-5xl">
+            Turn unpaid invoices into{" "}
+            <span className="text-[#6ee763]">cash today.</span>
           </h2>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-white/72">
-            Every Qlear payment creates a portable digital invoice backed by
-            real escrowed funds. Vendors don&apos;t have to wait on long batch
-            jobs or multi-step verification—they can cash out an active invoice
-            immediately at a transparent discount.
+          <p className="mt-4 max-w-md text-base leading-relaxed text-white/70">
+            Every escrowed payment mints a portable digital invoice backed by
+            real locked funds. Vendors can cash out an active invoice in one
+            click while delivery verification finishes in the background.
           </p>
           <div className="mt-6">
             <Link
               href="/notes"
-              className="btn-pill-accent min-h-11 px-6 py-2.5 text-sm"
+              className="btn-pill-accent min-h-12 px-7 py-3 text-sm"
             >
-              <span>Explore Invoices &amp; Cashout</span>
+              <span>Explore Invoices</span>
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
         </div>
       </section>
 
-      {/* Chapter 3: Vault Protection */}
+      {/* Chapter 3 */}
       <section className="grid grid-cols-1 items-center gap-10 py-16 sm:py-24 lg:grid-cols-12">
-        <div className="lg:col-span-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/14 bg-white/[0.06] px-3.5 py-1 text-xs font-semibold text-white/85">
-            Vault Protection
+        <div className="lg:col-span-5">
+          <div className="inline-flex items-center gap-2">
+            <span className="font-display text-base font-bold text-white">
+              Qlear <span className="text-[#6ee763]">Vault</span>
+            </span>
           </div>
-          <h2 className="mt-4 font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] text-white sm:text-5xl">
-            Set spend limits. Freeze threats in one tap.
+          <h2 className="mt-3 font-display text-4xl leading-[1.03] font-bold tracking-[-0.028em] text-white sm:text-5xl">
+            Set strict limits. Freeze threats{" "}
+            <span className="text-[#6ee763]">in one tap.</span>
           </h2>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-white/72">
-            Give AI agents clear per-payment and daily budgets without handing
-            over your master wallet. Three blocked attempts lock a rogue agent
-            automatically, one tap freezes outgoing spend, and your quantum-safe
-            recovery lock protects ownership even if a standard key is stolen.
+          <p className="mt-4 max-w-md text-base leading-relaxed text-white/70">
+            Give AI agents clear per-payment and daily budgets without exposing
+            your master wallet. Three blocked attempts lock a rogue agent
+            on-chain, and your quantum-safe lock protects root ownership.
           </p>
           <div className="mt-6">
             <Link
               href="/treasury"
-              className="btn-pill-white min-h-11 px-6 py-2.5 text-sm"
+              className="btn-pill-accent min-h-12 px-7 py-3 text-sm"
             >
-              <span>Open Vault &amp; Spend Limits</span>
+              <span>Configure Vault</span>
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
         </div>
 
-        <div className="lg:col-span-6">
-          <div className="glass-card relative overflow-hidden p-6 sm:p-8">
-            <div className="flex items-center justify-between border-b border-white/8 pb-4">
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck size={18} className="text-[#34d399]" />
-                <span className="font-sans text-base font-semibold text-white">
-                  Vault Security Controls
-                </span>
-              </div>
-              <StatusPill status="Quantum Lock Active" />
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3">
-              <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-[#11131d] px-4 py-3.5 text-xs sm:text-sm">
-                <div>
-                  <div className="font-semibold text-white">
-                    AI Spend Limits
-                  </div>
-                  <div className="text-xs text-white/55">
-                    Auto-locks agent after 3 blocked attempts
-                  </div>
-                </div>
-                <span className="mono font-semibold text-white tabular-nums">
-                  $0.25 / tx · $1.50 / day
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-[#11131d] px-4 py-3.5 text-xs sm:text-sm">
-                <div>
-                  <div className="font-semibold text-white">
-                    1-Tap Emergency Freeze
-                  </div>
-                  <div className="text-xs text-white/55">
-                    Pauses all outgoing payments immediately
-                  </div>
-                </div>
-                <span className="rounded-full border border-[#fbbf24]/25 bg-[#fbbf24]/12 px-3 py-1 text-xs font-semibold text-[#fbbf24]">
-                  Armed
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-[#11131d] px-4 py-3.5 text-xs sm:text-sm">
-                <div>
-                  <div className="font-semibold text-white">
-                    Quantum-Safe Key Recovery
-                  </div>
-                  <div className="text-xs text-white/55">
-                    NIST FIPS 204 ML-DSA-65 signature required
-                  </div>
-                </div>
-                <span className="rounded-full border border-[#34d399]/25 bg-[#34d399]/12 px-3 py-1 text-xs font-semibold text-[#34d399]">
-                  Protected
-                </span>
-              </div>
-            </div>
-          </div>
+        <div className="lg:col-span-7">
+          <VaultProtectionScene />
         </div>
       </section>
 
-      {/* 4. SIMPLE 4-QUESTION FAQ ACCORDION */}
-      <section aria-label="Frequently asked questions" className="py-16">
+      <VChevronDivider />
+
+      {/* 5. SIMPLE 4-QUESTION FAQ ACCORDION */}
+      <section aria-label="Frequently asked questions" className="py-12">
         <div className="mx-auto max-w-3xl">
           <div className="text-center">
-            <div className="text-xs font-semibold tracking-wider text-white/46 uppercase">
-              FAQ
-            </div>
-            <h2 className="mt-2 font-display text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl">
-              Common questions, plain answers.
+            <h2 className="font-display text-3xl font-bold tracking-[-0.028em] text-white sm:text-4xl">
+              Common questions,{" "}
+              <span className="text-[#6ee763]">plain answers.</span>
             </h2>
           </div>
 
@@ -1986,7 +1941,7 @@ export default function HomePage() {
                     <ChevronDown
                       size={18}
                       className={`shrink-0 text-white/55 transition-transform duration-200 ${
-                        isOpen ? "rotate-180 text-white" : ""
+                        isOpen ? "rotate-180 text-[#6ee763]" : ""
                       }`}
                       aria-hidden="true"
                     />

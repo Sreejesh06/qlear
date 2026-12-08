@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { isHex, stringToHex, type Address } from "viem";
 import { GuidedNextStepBar } from "@/components/GuidedNextStepBar";
 import { StatusPill, type SemanticStatus } from "@/components/StatusPill";
+import { VChevronDivider } from "@/components/VChevronDivider";
 import { CopyButton } from "@/components/ui/copy-button";
 import { SegmentedToggleButton } from "@/components/ui/segmented-toggle-button";
 import { TerminalLogCard } from "@/components/ui/terminal-log-card";
@@ -484,14 +485,20 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
   const deployedCount = auditRows.filter((r) => r.deployed).length;
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pt-10 pb-8 sm:px-6">
-      {/* Page Header */}
+    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-10 pb-8 sm:px-6">
+      {/* Luminous Two-Tone Page Header */}
       <section className="max-w-2xl">
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-1 text-xs font-semibold text-white/80">
-          Live On-Chain Proof, HTTP x402 &amp; MCP
+        <div className="inline-flex items-center gap-2.5">
+          <span className="font-display text-base font-bold text-white">
+            Qlear <span className="text-[#6ee763]">Proof</span>
+          </span>
+          <span className="rounded-full bg-[#22c55e]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#6ee763]">
+            HTTP x402 &amp; MCP
+          </span>
         </div>
-        <h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.025em] text-white sm:text-5xl">
-          Developers &amp; Proof
+        <h1 className="mt-3 font-display text-4xl leading-[1.02] font-bold tracking-[-0.03em] text-white sm:text-5xl">
+          Developers &amp;{" "}
+          <span className="text-[#6ee763]">on-chain proof.</span>
         </h1>
         <p className="mt-3 text-base leading-relaxed text-white/72">
           Verify quantum-safe signatures directly against {networkDisplayLabel},
@@ -500,22 +507,74 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
         </p>
       </section>
 
-      {/* Section 1: Interactive Test Quantum Signature Tampering */}
-      <section className="glass-card flex flex-col gap-6 p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/8 pb-5">
-          <div className="max-w-xl">
-            <div className="text-xs font-semibold text-[#d8b4fe]">
-              NIST FIPS 204 ML-DSA-65 Live Verifier
+      {/* Section 1: Interactive Test Quantum Signature Tampering with Live Lattice Ring */}
+      <section className="glass-card relative flex flex-col gap-6 overflow-hidden p-6 sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 right-10 h-48 w-64 rounded-full opacity-55 blur-[64px]"
+          style={{
+            background: localVerification.valid
+              ? "radial-gradient(circle, rgba(110,231,99,0.46) 0%, rgba(133,128,255,0.22) 55%, rgba(5,4,9,0) 80%)"
+              : "radial-gradient(circle, rgba(251,113,133,0.48) 0%, rgba(5,4,9,0) 78%)",
+          }}
+        />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-5 border-b border-white/8 pb-5">
+          <div className="flex items-center gap-5">
+            <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
+              <svg
+                viewBox="0 0 110 110"
+                className="h-full w-full -rotate-90"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="55"
+                  cy="55"
+                  r="44"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="4"
+                />
+                <circle
+                  cx="55"
+                  cy="55"
+                  r="44"
+                  fill="none"
+                  stroke={localVerification.valid ? "#6ee763" : "#fb7185"}
+                  strokeWidth="4.5"
+                  strokeLinecap="round"
+                  strokeDasharray={
+                    localVerification.valid ? "262 276" : "180 276"
+                  }
+                  style={{
+                    filter: localVerification.valid
+                      ? "drop-shadow(0 0 8px rgba(110,231,99,0.65))"
+                      : "drop-shadow(0 0 8px rgba(251,113,133,0.65))",
+                  }}
+                />
+              </svg>
+              <span
+                className={`mono text-xs font-bold ${
+                  localVerification.valid ? "text-[#6ee763]" : "text-[#fb7185]"
+                }`}
+              >
+                {localVerification.valid ? "VALID" : "FORGED"}
+              </span>
             </div>
-            <h2 className="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">
-              Test Quantum Signature Tampering
-            </h2>
-            <p className="m-0 mt-2 text-sm leading-relaxed text-white/70">
-              Check a real 3,309-byte quantum-safe signature on{" "}
-              {networkDisplayLabel}, flip a single byte to simulate an
-              attacker&apos;s forgery, and see both browser and blockchain
-              verification reject it immediately.
-            </p>
+
+            <div className="max-w-xl">
+              <div className="text-xs font-semibold text-[#c7d2fe]">
+                NIST FIPS 204 ML-DSA-65 Live Verifier
+              </div>
+              <h2 className="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">
+                Test Quantum Signature Tampering
+              </h2>
+              <p className="m-0 mt-1.5 text-sm leading-relaxed text-white/70">
+                Check a real 3,309-byte quantum-safe signature on{" "}
+                {networkDisplayLabel}, flip a single byte to simulate an
+                attacker&apos;s forgery, and see both browser and blockchain
+                verification reject it immediately.
+              </p>
+            </div>
           </div>
 
           <span
@@ -523,7 +582,7 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
             aria-live="polite"
             className={`rounded-full border px-4 py-1.5 font-sans text-xs font-semibold ${
               localVerification.valid
-                ? "border-[#34d399]/30 bg-[#34d399]/12 text-[#34d399]"
+                ? "border-[#6ee763]/30 bg-[#6ee763]/12 text-[#6ee763]"
                 : "border-[#fb7185]/30 bg-[#fb7185]/12 text-[#fb7185]"
             }`}
           >
@@ -772,6 +831,8 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
           )}
         </div>
       </section>
+
+      <VChevronDivider />
 
       {/* Section 2: Clean Tabbed Reference */}
       <section className="flex flex-col gap-4">

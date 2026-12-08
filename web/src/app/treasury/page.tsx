@@ -17,6 +17,7 @@ import { isAddress, keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { GuidedNextStepBar } from "@/components/GuidedNextStepBar";
 import { StatusPill } from "@/components/StatusPill";
+import { VChevronDivider } from "@/components/VChevronDivider";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   explorerTxUrl,
@@ -861,16 +862,22 @@ export default function VaultAndSpendLimitsPage() {
       bundle!.pqc.publicKeyHash.toLowerCase();
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pt-10 pb-8 sm:px-6">
-      {/* Header + Personal Vault Callout + 4 Summary Metric Cards */}
-      <section className="flex flex-col gap-6">
+    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-10 pb-8 sm:px-6">
+      {/* Luminous Two-Tone Header + Circular Vault Reserve Band */}
+      <section className="flex flex-col gap-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-1 text-xs font-semibold text-white/80">
-              Smart Spend Controls &amp; Quantum Recovery
+            <div className="inline-flex items-center gap-2.5">
+              <span className="font-display text-base font-bold text-white">
+                Qlear <span className="text-[#6ee763]">Vault</span>
+              </span>
+              <span className="rounded-full bg-[#22c55e]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#6ee763]">
+                FIPS 204 Protected
+              </span>
             </div>
-            <h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.025em] text-white sm:text-5xl">
-              Vault &amp; Spend Limits
+            <h1 className="mt-3 font-display text-4xl leading-[1.02] font-bold tracking-[-0.03em] text-white sm:text-5xl">
+              Vault &amp;{" "}
+              <span className="text-[#6ee763]">spend limits.</span>
             </h1>
             <p className="mt-3 text-base leading-relaxed text-white/72">
               Give AI agents scoped per-payment and daily caps, freeze outgoing
@@ -882,7 +889,7 @@ export default function VaultAndSpendLimitsPage() {
           <button
             type="button"
             onClick={() => void loadTreasuryState()}
-            className="btn-pill-glass min-h-10 px-4 py-2 text-xs sm:text-sm"
+            className="btn-pill-glass min-h-11 px-4 py-2.5 text-xs sm:text-sm"
           >
             <RefreshCw size={14} aria-hidden="true" />
             <span>Refresh</span>
@@ -891,8 +898,16 @@ export default function VaultAndSpendLimitsPage() {
 
         {/* Personal Vault Banner */}
         {!sessionBoundToBrowserPqc && (
-          <div className="glass-card flex flex-wrap items-center justify-between gap-4 border-[#a371f4]/35 p-6">
-            <div className="max-w-xl">
+          <div className="glass-card relative flex flex-wrap items-center justify-between gap-4 overflow-hidden border-[#8580ff]/35 p-6">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-10 right-10 h-40 w-56 rounded-full opacity-55 blur-[60px]"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(133,128,255,0.5) 0%, rgba(110,231,99,0.2) 60%, rgba(5,4,9,0) 80%)",
+              }}
+            />
+            <div className="relative z-10 max-w-xl">
               <div className="font-display text-lg font-bold text-white">
                 {snap
                   ? "Viewing Shared Demo Vault"
@@ -912,7 +927,7 @@ export default function VaultAndSpendLimitsPage() {
                 type="button"
                 disabled={Boolean(busy)}
                 onClick={() => void handleProvisionIsolatedTreasury()}
-                className="btn-pill-accent min-h-11 px-6 py-2.5 text-sm"
+                className="btn-pill-accent relative z-10 min-h-11 px-6 py-2.5 text-sm"
               >
                 <ShieldCheck size={16} aria-hidden="true" />
                 <span>
@@ -927,7 +942,7 @@ export default function VaultAndSpendLimitsPage() {
                 <button
                   type="button"
                   onClick={() => void selectNetwork("fork")}
-                  className="btn-pill-white min-h-11 px-5 py-2.5 text-sm"
+                  className="btn-pill-white relative z-10 min-h-11 px-5 py-2.5 text-sm"
                 >
                   Switch to Local Sandbox
                 </button>
@@ -936,63 +951,124 @@ export default function VaultAndSpendLimitsPage() {
           </div>
         )}
 
-        {/* 4 Summary Metric Cards */}
+        {/* Unified Circular Vault Ring + Metrics Strip */}
         {snap && (
-          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-            <div className="glass-card p-5">
-              <div className="text-xs font-medium text-white/46">
-                Vault Balance
-              </div>
-              <div className="kpi-value mt-2 text-2xl text-white sm:text-3xl">
-                ${formatTusd8(snap.balanceRaw)}
-              </div>
-              <div className="mt-1 text-xs text-white/50">
-                Available tUSD8 balance
-              </div>
-            </div>
+          <div className="glass-card relative overflow-hidden p-6 sm:p-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-10 left-12 h-44 w-60 rounded-full opacity-50 blur-[64px]"
+              style={{
+                background: snap.frozen
+                  ? "radial-gradient(circle, rgba(251,113,133,0.45) 0%, rgba(5,4,9,0) 76%)"
+                  : "radial-gradient(circle, rgba(110,231,99,0.45) 0%, rgba(99,91,255,0.25) 55%, rgba(5,4,9,0) 80%)",
+              }}
+            />
+            <div className="relative z-10 flex flex-col items-center gap-6 lg:flex-row lg:justify-between">
+              <div className="flex items-center gap-5">
+                <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
+                  <svg
+                    viewBox="0 0 120 120"
+                    className="h-full w-full -rotate-90"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="49"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.08)"
+                      strokeWidth="4"
+                    />
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="49"
+                      fill="none"
+                      stroke={snap.frozen ? "#fb7185" : "#6ee763"}
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      strokeDasharray="248 308"
+                      style={{
+                        filter: snap.frozen
+                          ? "drop-shadow(0 0 8px rgba(251,113,133,0.6))"
+                          : "drop-shadow(0 0 8px rgba(110,231,99,0.6))",
+                      }}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="font-display text-lg font-bold text-white tabular-nums">
+                      ${formatTusd8(snap.balanceRaw)}
+                    </span>
+                    <span className="text-[10px] text-white/50">Balance</span>
+                  </div>
+                </div>
 
-            <div className="glass-card p-5">
-              <div className="text-xs font-medium text-white/46">Daily Cap</div>
-              <div className="kpi-value mt-2 text-2xl text-white sm:text-3xl">
-                ${formatTusd8(snap.dailyCeiling, 0)}
+                <div>
+                  <div className="text-xs font-semibold tracking-wider text-white/46 uppercase">
+                    Vault Reserve
+                  </div>
+                  <div
+                    className={`mt-1 font-display text-2xl font-bold ${
+                      snap.frozen ? "text-[#fb7185]" : "text-[#6ee763]"
+                    }`}
+                  >
+                    {snap.frozen ? "Frozen" : "Protected"}
+                  </div>
+                  <p className="m-0 mt-0.5 text-xs text-white/55">
+                    {snap.mandate?.lockedOut
+                      ? "Agent locked (3/3 strikes)"
+                      : "Quantum recovery lock armed"}
+                  </p>
+                </div>
               </div>
-              <div className="mt-1 text-xs text-white/50">
-                Spent today: ${formatTusd8(snap.spentToday)}
-              </div>
-            </div>
 
-            <div className="glass-card p-5">
-              <div className="text-xs font-medium text-white/46">
-                Auto-Refunded
-              </div>
-              <div className="kpi-value mt-2 text-2xl text-[#34d399] sm:text-3xl">
-                ${formatTusd8(snap.totalChargebacks)}
-              </div>
-              <div className="mt-1 text-xs text-white/50">
-                Returned from broken APIs
-              </div>
-            </div>
+              <div className="grid w-full grid-cols-3 gap-4 border-t border-white/8 pt-4 lg:w-auto lg:min-w-[420px] lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+                <div>
+                  <div className="text-xs font-medium text-white/46">
+                    Daily Cap
+                  </div>
+                  <div className="kpi-value mt-1.5 text-xl text-white sm:text-2xl">
+                    ${formatTusd8(snap.dailyCeiling, 0)}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-white/46">
+                    Spent: ${formatTusd8(snap.spentToday)}
+                  </div>
+                </div>
 
-            <div className="glass-card p-5">
-              <div className="text-xs font-medium text-white/46">
-                Security Status
-              </div>
-              <div
-                className={`mt-2 font-display text-2xl font-bold sm:text-3xl ${
-                  snap.frozen ? "text-[#fb7185]" : "text-[#34d399]"
-                }`}
-              >
-                {snap.frozen ? "Frozen" : "Protected"}
-              </div>
-              <div className="mt-1 text-xs text-white/50">
-                {snap.mandate?.lockedOut
-                  ? "Agent locked (3/3 strikes)"
-                  : "Quantum lock armed"}
+                <div>
+                  <div className="text-xs font-medium text-white/46">
+                    Auto-Refunded
+                  </div>
+                  <div className="kpi-value mt-1.5 text-xl text-[#6ee763] sm:text-2xl">
+                    ${formatTusd8(snap.totalChargebacks)}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-white/46">
+                    From failed APIs
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-xs font-medium text-white/46">
+                    Security Status
+                  </div>
+                  <div
+                    className={`mt-1.5 font-display text-xl font-bold sm:text-2xl ${
+                      snap.frozen ? "text-[#fb7185]" : "text-white"
+                    }`}
+                  >
+                    {snap.frozen ? "Frozen" : "Active"}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-white/46">
+                    Nonce #{snap.pqcNonce.toString()}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         )}
       </section>
+
+      <VChevronDivider />
 
       {feedback && (
         <div

@@ -46,7 +46,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 px-4 pt-4">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-full border border-white/10 bg-[#06050a]/75 px-4 py-2 shadow-[0_16px_42px_rgba(0,0,0,0.48)] backdrop-blur-xl">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-full border border-white/12 bg-[#0d0924]/72 px-4 py-2 shadow-[0_18px_48px_rgba(4,3,12,0.55)] backdrop-blur-xl">
         {/* Left: Crisp Geometric Mark + Wordmark */}
         <Link
           href="/"

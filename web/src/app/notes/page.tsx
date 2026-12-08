@@ -19,6 +19,7 @@ import { useAccount, useConfig } from "wagmi";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { GuidedNextStepBar } from "@/components/GuidedNextStepBar";
 import { StatusPill, type SemanticStatus } from "@/components/StatusPill";
+import { VChevronDivider } from "@/components/VChevronDivider";
 import { CopyButton } from "@/components/ui/copy-button";
 import { SegmentedToggleButton } from "@/components/ui/segmented-toggle-button";
 import {
@@ -792,16 +793,22 @@ export default function InvoicesAndCashoutPage() {
     : 0n;
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pt-10 pb-8 sm:px-6">
-      {/* Page Header + 4 Summary Metric Cards */}
-      <section className="flex flex-col gap-6">
+    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-10 pb-8 sm:px-6">
+      {/* Luminous Two-Tone Page Hero + Unified Circular Liquidity Band */}
+      <section className="flex flex-col gap-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-1 text-xs font-semibold text-white/80">
-              Escrow Invoices &amp; Factoring
+            <div className="inline-flex items-center gap-2.5">
+              <span className="font-display text-base font-bold text-white">
+                Qlear <span className="text-[#6ee763]">Cashout</span>
+              </span>
+              <span className="rounded-full bg-[#22c55e]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#6ee763]">
+                ERC-6551 Invoices
+              </span>
             </div>
-            <h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.025em] text-white sm:text-5xl">
-              Invoices &amp; Early Cashout
+            <h1 className="mt-3 font-display text-4xl leading-[1.02] font-bold tracking-[-0.03em] text-white sm:text-5xl">
+              Invoices &amp;{" "}
+              <span className="text-[#6ee763]">early cashout.</span>
             </h1>
             <p className="mt-3 text-base leading-relaxed text-white/72">
               Every payment creates a self-custodying digital invoice. Vendors
@@ -817,7 +824,7 @@ export default function InvoicesAndCashoutPage() {
                 type="button"
                 onClick={() => setShowMintDrawer((v) => !v)}
                 aria-expanded={showMintDrawer}
-                className="btn-pill-white min-h-10 px-5 py-2 text-xs sm:text-sm"
+                className="btn-pill-white min-h-11 px-5 py-2.5 text-xs sm:text-sm"
               >
                 <Plus size={15} aria-hidden="true" />
                 <span>Create Test Invoice ($0.20)</span>
@@ -827,7 +834,7 @@ export default function InvoicesAndCashoutPage() {
               type="button"
               disabled={loading}
               onClick={() => void loadNotes()}
-              className="btn-pill-glass min-h-10 px-4 py-2 text-xs sm:text-sm"
+              className="btn-pill-glass min-h-11 px-4 py-2.5 text-xs sm:text-sm"
             >
               <RefreshCw
                 size={14}
@@ -847,8 +854,9 @@ export default function InvoicesAndCashoutPage() {
               </strong>{" "}
               Locks $0.20 in a dedicated escrow vault payable to{" "}
               <code className="mono text-white">alpha-data.qday</code> so you
-              can test 1-click <strong className="text-white">Cash Out Early</strong>{" "}
-              or delivery verification right below.
+              can test 1-click{" "}
+              <strong className="text-white">Cash Out Early</strong> or delivery
+              verification right below.
             </p>
             <button
               type="button"
@@ -863,55 +871,120 @@ export default function InvoicesAndCashoutPage() {
           </div>
         )}
 
-        {/* 4 Summary Metrics */}
-        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <div className="glass-card p-5">
-            <div className="text-xs font-medium text-white/46">
-              Total Escrowed
-            </div>
-            <div className="kpi-value mt-2 text-2xl text-white sm:text-3xl">
-              ${formatTusd8(computedTotals.totalFunded)}
-            </div>
-            <div className="mt-1 text-xs text-white/50">
-              Across {notes.length} invoices
-            </div>
-          </div>
+        {/* Unified Luminous Circular Ring + 4-Metric Strip */}
+        <div className="glass-card relative overflow-hidden p-6 sm:p-7">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 right-8 h-48 w-64 rounded-full opacity-55 blur-[64px]"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(110,231,99,0.45) 0%, rgba(133,128,255,0.22) 55%, rgba(5,4,9,0) 80%)",
+            }}
+          />
+          <div className="relative z-10 flex flex-col items-center gap-6 lg:flex-row lg:justify-between">
+            <div className="flex items-center gap-5">
+              <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
+                <svg
+                  viewBox="0 0 120 120"
+                  className="h-full w-full -rotate-90"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="49"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.08)"
+                    strokeWidth="4"
+                  />
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="49"
+                    fill="none"
+                    stroke="#6ee763"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeDasharray="195 308"
+                    style={{
+                      filter: "drop-shadow(0 0 7px rgba(110,231,99,0.6))",
+                    }}
+                  />
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="49"
+                    fill="none"
+                    stroke="#fbbf24"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeDasharray="78 308"
+                    strokeDashoffset="-206"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="font-display text-lg font-bold text-white tabular-nums">
+                    ${formatTusd8(computedTotals.totalFunded)}
+                  </span>
+                  <span className="text-[10px] text-white/50">Escrowed</span>
+                </div>
+              </div>
 
-          <div className="glass-card p-5">
-            <div className="text-xs font-medium text-white/46">
-              Ready Cashout
+              <div>
+                <div className="text-xs font-semibold tracking-wider text-white/46 uppercase">
+                  On-Chain Receivable Pool
+                </div>
+                <div className="mt-1 font-display text-2xl font-bold text-white">
+                  {notes.length} Self-Custodying Invoices
+                </div>
+                <p className="m-0 mt-1 text-xs text-white/60">
+                  Live balances read directly from Chain {net.chain.id}
+                </p>
+              </div>
             </div>
-            <div className="kpi-value mt-2 text-2xl text-[#34d399] sm:text-3xl">
-              ${formatTusd8(readyCashoutTotal)}
-            </div>
-            <div className="mt-1 text-xs text-white/50">
-              Available for early payout
-            </div>
-          </div>
 
-          <div className="glass-card p-5">
-            <div className="text-xs font-medium text-white/46">
-              Auto-Refunded
-            </div>
-            <div className="kpi-value mt-2 text-2xl text-[#fb7185] sm:text-3xl">
-              ${formatTusd8(computedTotals.totalRefunded)}
-            </div>
-            <div className="mt-1 text-xs text-white/50">
-              Returned on failed checks
-            </div>
-          </div>
+            <div className="grid w-full grid-cols-3 gap-4 border-t border-white/8 pt-4 lg:w-auto lg:min-w-[420px] lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+              <div>
+                <div className="text-xs font-medium text-white/46">
+                  Ready Cashout
+                </div>
+                <div className="kpi-value mt-1.5 text-xl text-[#6ee763] sm:text-2xl">
+                  ${formatTusd8(readyCashoutTotal)}
+                </div>
+                <div className="mt-0.5 text-[11px] text-white/46">
+                  Early liquidity
+                </div>
+              </div>
 
-          <div className="glass-card p-5">
-            <div className="text-xs font-medium text-white/46">Locked Now</div>
-            <div className="kpi-value mt-2 text-2xl text-[#fbbf24] sm:text-3xl">
-              ${formatTusd8(computedTotals.totalLocked)}
-            </div>
-            <div className="mt-1 text-xs text-white/50">
-              Held safely in escrow vaults
+              <div>
+                <div className="text-xs font-medium text-white/46">
+                  Auto-Refunded
+                </div>
+                <div className="kpi-value mt-1.5 text-xl text-[#fb7185] sm:text-2xl">
+                  ${formatTusd8(computedTotals.totalRefunded)}
+                </div>
+                <div className="mt-0.5 text-[11px] text-white/46">
+                  Returned 100%
+                </div>
+              </div>
+
+              <div>
+                <div className="text-xs font-medium text-white/46">
+                  Locked Now
+                </div>
+                <div className="kpi-value mt-1.5 text-xl text-[#fbbf24] sm:text-2xl">
+                  ${formatTusd8(computedTotals.totalLocked)}
+                </div>
+                <div className="mt-0.5 text-[11px] text-white/46">
+                  In escrow vaults
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
+
+      <VChevronDivider />
 
       {actionMessage && (
         <div

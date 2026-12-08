@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${bricolageGrotesque.variable} ${schibstedGrotesk.variable} ${azeretMono.variable}`}
     >
-      <body className="flex min-h-screen flex-col bg-[#06050a] text-white">
+      <body className="luminous-sky-shell flex min-h-screen flex-col text-white">
         <Providers>
           <Header />
           <div className="flex-1">{children}</div>
