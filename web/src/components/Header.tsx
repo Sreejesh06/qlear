@@ -1,29 +1,25 @@
 "use client";
 
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import {
-  AEVUM_CHAIN_ID,
-  TUSD8_ADDRESS,
-  explorerAddressUrl,
-} from "@/lib/chains";
 import { useNetwork } from "@/lib/network";
 import { ConnectWalletButton } from "./ConnectWalletButton";
-import { ExternalLinkIcon } from "./Icons";
-import { InsetButton } from "./ui/inset-button";
-import { SegmentedToggleButton } from "./ui/segmented-toggle-button";
 
-export const CONSOLE_STAGES = [
-  { step: "01", href: "/", label: "Pay & Verify" },
-  { step: "02", href: "/notes", label: "Invoices & Cashout" },
-  { step: "03", href: "/treasury", label: "Vault & Rules" },
-  { step: "04", href: "/developers", label: "Proof & SDK" },
+export const NAV_ITEMS = [
+  { href: "/", label: "Home" },
+  { href: "/notes", label: "Invoices" },
+  { href: "/treasury", label: "Vault" },
+  { href: "/developers", label: "Developers" },
 ] as const;
 
-export const LIFECYCLE_STAGES = [
-  { step: "00", href: "/landing", label: "Story" },
-  ...CONSOLE_STAGES,
+export const CONSOLE_STAGES = [
+  { step: "01", href: "/", label: "Home" },
+  { step: "02", href: "/notes", label: "Invoices" },
+  { step: "03", href: "/treasury", label: "Vault" },
+  { step: "04", href: "/developers", label: "Developers" },
 ] as const;
 
 export function Header() {
@@ -31,13 +27,16 @@ export function Header() {
   const {
     net,
     availableNetworks,
-    deployments,
-    telemetry,
     switchingTo,
     switchError,
     selectNetwork,
   } = useNetwork();
   const { isConnected, chainId } = useAccount();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   const wrongWalletChain =
     isConnected &&
@@ -45,55 +44,124 @@ export function Header() {
     chainId !== net.chain.id &&
     !switchingTo;
 
-  const tusd8Href = explorerAddressUrl(
-    deployments.tusd8 ?? TUSD8_ADDRESS,
-    AEVUM_CHAIN_ID,
-  );
-
-  const activeNetIdx = Math.max(
-    0,
-    availableNetworks.findIndex((item) => item.key === net.key),
-  );
-
-  const networkToggleLabels = availableNetworks.map((n) =>
-    n.key === "fork" ? "Local Sandbox" : "Live Testnet",
-  );
-
-  const connectedNetworkLabel =
-    net.key === "fork"
-      ? "Local Sandbox (440050)"
-      : "QDay Aevum (44005)";
-
   return (
-    <header className="border-b border-[#e0e0ce]/16 bg-[#000000] text-[#e0e0ce]">
-      {/* Row 1: Brand + 4-Stage Guided Product Lifecycle + Network / Wallet */}
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
-        <div className="flex items-center gap-6">
-          <Link
-            href="/"
-            className="flex items-center gap-3 text-[#e0e0ce] no-underline"
+    <header className="sticky top-0 z-40 px-4 pt-4">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-full border border-white/10 bg-[#06050a]/75 px-4 py-2 shadow-[0_16px_42px_rgba(0,0,0,0.48)] backdrop-blur-xl">
+        {/* Left: Crisp Geometric Mark + Wordmark */}
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2.5 text-white no-underline"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[linear-gradient(169deg,#5c6cf6_0%,#a371f4_100%)] shadow-[0_4px_14px_rgba(92,108,246,0.38)]"
           >
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-[#f2af29] bg-[#000000] font-mono text-xs font-bold text-[#e0e0ce]"
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
               aria-hidden="true"
             >
-              Q8
-            </span>
-            <div className="flex flex-col">
-              <span className="font-display text-2xl leading-none font-extrabold tracking-[-0.03em] text-[#e0e0ce]">
-                Qlear
-              </span>
-              <span className="mt-0.5 font-sans text-[11px] font-medium text-[#e0e0ce]/68">
-                Escrow &amp; Quantum Vault
-              </span>
-            </div>
-          </Link>
+              <path
+                d="M12 3.5L19.5 7.8V16.2L12 20.5L4.5 16.2V7.8L12 3.5Z"
+                stroke="#ffffff"
+                strokeWidth="2.1"
+                strokeLinejoin="round"
+              />
+              <circle cx="12" cy="12" r="2.4" fill="#ffffff" />
+            </svg>
+          </span>
+          <span className="font-display text-lg font-bold tracking-[-0.025em] text-white">
+            Qlear
+          </span>
+        </Link>
 
-          <nav
-            aria-label="Product lifecycle navigation"
-            className="hidden items-center gap-1 lg:flex"
+        {/* Center: 4 Plain-English Navigation Links */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden items-center gap-1 md:flex"
+        >
+          {NAV_ITEMS.map((item) => {
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-full px-3.5 py-1.5 font-sans text-sm font-medium no-underline transition-colors ${
+                  active
+                    ? "bg-white/[0.1] font-semibold text-white"
+                    : "text-white/70 hover:bg-white/[0.05] hover:text-white"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right: Compact Network Pill + Crisp White Connect Wallet Pill + Mobile Toggle */}
+        <div className="flex items-center gap-2">
+          {availableNetworks.length > 1 ? (
+            <div
+              role="group"
+              aria-label="Select network mode"
+              className="hidden items-center rounded-full border border-white/10 bg-white/[0.04] p-0.5 text-xs font-semibold sm:inline-flex"
+            >
+              {availableNetworks.map((item) => {
+                const isSelected = item.key === net.key;
+                const label = item.key === "fork" ? "Sandbox" : "Testnet";
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    disabled={Boolean(switchingTo)}
+                    onClick={() => void selectNetwork(item.key)}
+                    aria-pressed={isSelected}
+                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                      isSelected
+                        ? "bg-white/[0.14] text-white"
+                        : "text-white/55 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 font-sans text-xs font-semibold text-white/80 sm:inline-flex">
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-[#34d399]"
+                aria-hidden="true"
+              />
+              <span>Testnet</span>
+            </span>
+          )}
+
+          <ConnectWalletButton />
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white transition-colors hover:bg-white/[0.12] md:hidden"
           >
-            {LIFECYCLE_STAGES.map((item) => {
+            {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Clean Mobile Slide-Down Pill Menu */}
+      {mobileMenuOpen && (
+        <div className="mx-auto mt-2 max-w-5xl rounded-[24px] border border-white/12 bg-[#0f0c1a]/96 p-4 shadow-[0_20px_50px_rgba(0,0,0,0.65)] backdrop-blur-xl md:hidden">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
+            {NAV_ITEMS.map((item) => {
               const active =
                 item.href === "/"
                   ? pathname === "/"
@@ -103,182 +171,90 @@ export function Header() {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 font-sans text-sm no-underline transition-colors ${
+                  className={`rounded-2xl px-4 py-2.5 font-sans text-sm font-semibold no-underline transition-colors ${
                     active
-                      ? "border-[#f2af29] font-bold text-[#e0e0ce]"
-                      : "border-transparent font-medium text-[#e0e0ce]/72 hover:border-[#e0e0ce]/25 hover:text-[#e0e0ce]"
+                      ? "bg-white/[0.1] text-white"
+                      : "text-white/72 hover:bg-white/[0.05] hover:text-white"
                   }`}
                 >
-                  <span
-                    className={`font-mono text-xs font-bold ${
-                      active ? "text-[#f2af29]" : "text-[#e0e0ce]/50"
-                    }`}
-                  >
-                    {item.step}
-                  </span>
-                  <span className="text-[#e0e0ce]/35">·</span>
-                  <span>{item.label}</span>
+                  {item.label}
                 </Link>
               );
             })}
           </nav>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {availableNetworks.length > 1 ? (
-            <SegmentedToggleButton
-              aria-label="Target Aevum network"
-              options={networkToggleLabels}
-              activeIndex={activeNetIdx}
-              disabled={Boolean(switchingTo)}
-              onChange={(idx) => {
-                const target = availableNetworks[idx];
-                if (target) void selectNetwork(target.key);
-              }}
-            />
-          ) : (
-            <span className="hidden items-center gap-1.5 rounded-lg border border-[#e0e0ce]/18 bg-[#141414] px-3 py-1.5 font-sans text-xs font-semibold text-[#e0e0ce] md:inline-flex">
-              <span
-                className="h-2 w-2 rounded-full bg-[#f2af29]"
-                aria-hidden="true"
-              />
-              <span>Live Testnet</span>
-            </span>
+          {availableNetworks.length > 1 && (
+            <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
+              <span className="text-xs font-medium text-white/55">
+                Environment
+              </span>
+              <div className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] p-0.5">
+                {availableNetworks.map((item) => {
+                  const isSelected = item.key === net.key;
+                  const label = item.key === "fork" ? "Sandbox" : "Testnet";
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={Boolean(switchingTo)}
+                      onClick={() => void selectNetwork(item.key)}
+                      aria-pressed={isSelected}
+                      className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold ${
+                        isSelected
+                          ? "bg-white text-[#06050a]"
+                          : "text-white/65"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
-          <ConnectWalletButton />
         </div>
-      </div>
+      )}
 
-      {/* Mobile / Tablet Lifecycle Bar */}
-      <nav
-        aria-label="Mobile product lifecycle navigation"
-        className="flex gap-2 overflow-x-auto border-t border-[#e0e0ce]/12 bg-[#000000] px-4 py-2 lg:hidden"
-      >
-        {LIFECYCLE_STAGES.map((item) => {
-          const active =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center gap-1 border-b-2 px-2.5 py-1.5 font-sans text-xs font-semibold whitespace-nowrap no-underline ${
-                active
-                  ? "border-[#f2af29] text-[#f2af29]"
-                  : "border-transparent text-[#e0e0ce]/75 hover:text-[#e0e0ce]"
-              }`}
-            >
-              <span className="font-mono font-bold">{item.step}</span>
-              <span>·</span>
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* Row 2: Calm 3-Indicator Network Telemetry Strip */}
-      <div className="border-t border-[#e0e0ce]/14 bg-[#141414]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 py-2 text-xs text-[#e0e0ce]/76 md:px-6">
-          <span className="inline-flex items-center gap-2 font-sans">
-            <span
-              className="h-2 w-2 shrink-0 rounded-full bg-[#f2af29]"
-              aria-hidden="true"
-            />
-            <span>
-              Connected:{" "}
-              <strong className="font-semibold text-[#e0e0ce]">
-                {connectedNetworkLabel}
-              </strong>{" "}
-              · Block{" "}
-              <strong className="mono font-semibold text-[#e0e0ce] tabular-nums">
-                {telemetry.blockNumber !== null
-                  ? `#${telemetry.blockNumber.toLocaleString("en-US")}`
-                  : "syncing..."}
-              </strong>
-            </span>
-          </span>
-
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <span className="inline-flex items-center gap-1 font-sans">
-              Asset:{" "}
-              {tusd8Href ? (
-                <a
-                  href={tusd8Href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-mono font-semibold text-[#f2af29] underline decoration-[#f2af29]/55 underline-offset-2 hover:decoration-[#f2af29]"
-                >
-                  <span>6-dec tUSD8</span>
-                  <ExternalLinkIcon size={11} />
-                </a>
-              ) : (
-                <strong className="mono text-[#e0e0ce]">6-dec tUSD8</strong>
-              )}
-            </span>
-
-            <span className="font-sans">
-              Abelian Finalized Batch{" "}
-              <strong className="mono font-semibold text-[#f2af29] tabular-nums">
-                {telemetry.verifiedBatch !== null
-                  ? `#${telemetry.verifiedBatch.toLocaleString("en-US")}`
-                  : "—"}
-              </strong>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Wallet Switch Alerts */}
+      {/* Compact Wallet Switch Notices (Shown Only During Wallet Action / Chain Mismatch) */}
       {switchingTo && (
         <div
           role="status"
-          className="border-t border-[#f2af29]/45 bg-[#141414] px-4 py-2 text-xs text-[#e0e0ce]"
+          className="mx-auto mt-2 max-w-5xl rounded-full border border-white/12 bg-[#0f0c1a]/95 px-4 py-2 text-center text-xs text-white/80 backdrop-blur-xl"
         >
-          <div className="mx-auto max-w-7xl">
-            Confirm chain switch to{" "}
-            <strong className="mono text-[#f2af29]">
-              {switchingTo.label} ({switchingTo.hexChainId})
-            </strong>{" "}
-            in your browser wallet.
-          </div>
+          Confirm network switch to{" "}
+          <strong className="text-white">{switchingTo.label}</strong> in your
+          browser wallet.
         </div>
       )}
 
       {switchError && !switchingTo && (
         <div
           role="alert"
-          className="border-t border-[#ad343e] bg-[#ad343e]/25 px-4 py-2 text-xs text-[#e0e0ce]"
+          className="mx-auto mt-2 max-w-5xl rounded-full border border-[#fb7185]/30 bg-[#fb7185]/14 px-4 py-2 text-center text-xs text-[#fb7185] backdrop-blur-xl"
         >
-          <div className="mx-auto max-w-7xl">{switchError}</div>
+          {switchError}
         </div>
       )}
 
       {wrongWalletChain && (
         <div
           role="alert"
-          className="border-t border-[#ad343e] bg-[#ad343e] px-4 py-2 text-xs text-[#e0e0ce]"
+          className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center justify-between gap-2 rounded-full border border-[#fb7185]/30 bg-[#0f0c1a]/95 px-4 py-2 text-xs text-white/85 backdrop-blur-xl"
         >
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-            <span>
-              Connected wallet is on Chain{" "}
-              <strong className="mono tabular-nums">{chainId}</strong>, while
-              Qlear is set to{" "}
-              <strong className="mono tabular-nums">
-                {net.label} ({net.hexChainId})
-              </strong>
-              .
-            </span>
-            <InsetButton
-              variant="parchment"
-              size="sm"
-              onClick={() => void selectNetwork(net.key)}
-            >
-              Switch Wallet to{" "}
-              {net.key === "fork" ? "Local Sandbox" : "Live Testnet"}
-            </InsetButton>
-          </div>
+          <span>
+            Your wallet is on another network. Switch to{" "}
+            <strong className="text-white">
+              {net.key === "fork" ? "Local Sandbox" : "QDay Aevum Testnet"}
+            </strong>{" "}
+            to sign directly.
+          </span>
+          <button
+            type="button"
+            onClick={() => void selectNetwork(net.key)}
+            className="btn-pill-white px-3.5 py-1 text-xs"
+          >
+            Switch Network
+          </button>
         </div>
       )}
     </header>

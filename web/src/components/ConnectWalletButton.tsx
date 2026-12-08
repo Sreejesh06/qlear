@@ -19,7 +19,6 @@ import {
 } from "@/lib/chains";
 import { explainError } from "@/lib/errors";
 import { useNetwork } from "@/lib/network";
-import { InsetButton } from "./ui/inset-button";
 
 const erc20BalanceAbi = parseAbi([
   "function balanceOf(address account) view returns (uint256)",
@@ -131,7 +130,7 @@ export function ConnectWalletButton() {
 
       if (!provider) {
         throw new Error(
-          "No browser wallet extension detected. You can run every demo step immediately using the built-in browser session key, or install MetaMask / Rabby.",
+          "No browser wallet detected. You can run every live demo step right away with no wallet needed, or install MetaMask / Rabby.",
         );
       }
 
@@ -175,135 +174,132 @@ export function ConnectWalletButton() {
   return (
     <div className="relative" ref={wrapperRef}>
       {isConnected && address ? (
-        <InsetButton
-          variant="obsidian"
-          size="sm"
+        <button
+          type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="dialog"
+          className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-white/14 bg-white/[0.08] px-3.5 py-1.5 font-sans text-xs font-semibold text-white transition-colors hover:bg-white/[0.14]"
         >
           <span
             className="inline-block h-2 w-2 rounded-full"
-            style={{ backgroundColor: onTargetChain ? "#f2af29" : "#ad343e" }}
+            style={{ backgroundColor: onTargetChain ? "#34d399" : "#fb7185" }}
             aria-hidden="true"
           />
-          <span className="mono tabular-nums">{shortHex(address, 6, 4)}</span>
+          <span className="mono tabular-nums">{shortHex(address, 5, 4)}</span>
           {onTargetChain && tusd8Balance.data !== undefined && (
-            <span className="mono hidden border-l border-[#e0e0ce]/20 pl-2 text-[#f2af29] tabular-nums md:inline">
-              {formatTusd8(tusd8Balance.data)} tUSD8
+            <span className="mono hidden border-l border-white/15 pl-2 text-[#34d399] tabular-nums sm:inline">
+              ${formatTusd8(tusd8Balance.data)}
             </span>
           )}
-        </InsetButton>
+        </button>
       ) : (
-        <InsetButton
-          variant="obsidian"
-          size="sm"
+        <button
+          type="button"
           onClick={() => {
             setErrorMsg(null);
             setOpen((v) => !v);
           }}
           aria-expanded={open}
           aria-haspopup="dialog"
+          className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full bg-white px-4 py-1.5 font-sans text-xs font-semibold text-[#06050a] transition-colors hover:bg-white/90 sm:text-[13px]"
         >
-          <span>Connect Wallet</span>
-        </InsetButton>
+          Connect Wallet
+        </button>
       )}
 
       {open && (
         <div
           role="dialog"
           aria-label="Browser wallet connection"
-          className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-[#e0e0ce]/22 bg-[#141414] p-4 text-[#e0e0ce] shadow-[0_18px_38px_rgba(0,0,0,0.68)]"
+          className="absolute right-0 z-50 mt-3 w-80 rounded-[24px] border border-white/12 bg-[#0f0c1a]/98 p-5 text-white shadow-[0_24px_60px_rgba(0,0,0,0.72)] backdrop-blur-xl"
         >
           {isConnected && address ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between border-b border-[#e0e0ce]/16 pb-2.5">
+            <div className="flex flex-col gap-3.5">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <div>
-                  <div className="text-[11px] font-semibold tracking-wider text-[#e0e0ce]/60 uppercase">
+                  <div className="text-[11px] font-semibold tracking-wider text-white/46 uppercase">
                     {activeConnector?.name ?? "Connected Wallet"}
                   </div>
-                  <div className="mono text-sm font-semibold text-[#e0e0ce] tabular-nums">
-                    {shortHex(address, 10, 6)}
+                  <div className="mono mt-0.5 text-sm font-semibold text-white tabular-nums">
+                    {shortHex(address, 8, 6)}
                   </div>
                 </div>
-                <span className="mono text-xs text-[#f2af29] tabular-nums">
-                  Chain {chainId}
+                <span className="rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-0.5 font-mono text-[11px] text-white/75 tabular-nums">
+                  {net.key === "fork" ? "Sandbox" : "Testnet"}
                 </span>
               </div>
 
               <div className="flex items-center justify-between text-xs">
-                <span className="text-[#e0e0ce]/70">tUSD8 Balance (6 dec)</span>
-                <span className="mono font-semibold text-[#e0e0ce] tabular-nums">
+                <span className="text-white/60">Available Balance</span>
+                <span className="mono font-semibold text-white tabular-nums">
                   {tusd8Balance.data !== undefined
-                    ? `${formatTusd8(tusd8Balance.data)} tUSD8`
+                    ? `$${formatTusd8(tusd8Balance.data)} tUSD8`
                     : "—"}
                 </span>
               </div>
 
               <div className="flex gap-2 pt-1">
-                <InsetButton
-                  variant="obsidian"
-                  size="sm"
-                  className="flex-1"
+                <button
+                  type="button"
                   onClick={() => void handleWatchAsset()}
+                  className="btn-pill-glass min-h-9 flex-1 px-3 py-1.5 text-xs"
                 >
-                  Track tUSD8
-                </InsetButton>
-                <InsetButton
-                  variant="crimson"
-                  size="sm"
-                  className="flex-1"
+                  Add Token
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     disconnect();
                     setOpen(false);
                   }}
+                  className="inline-flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-full border border-[#fb7185]/30 bg-[#fb7185]/12 px-3 py-1.5 font-sans text-xs font-semibold text-[#fb7185] hover:bg-[#fb7185]/20"
                 >
                   Disconnect
-                </InsetButton>
+                </button>
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3.5">
               <div>
-                <div className="font-display text-lg font-bold text-[#e0e0ce]">
-                  Connect Browser Wallet
+                <div className="font-display text-lg font-bold text-white">
+                  Connect Wallet
                 </div>
-                <p className="mt-1 text-xs text-[#e0e0ce]/74">
-                  Optional — switches wallet to{" "}
-                  <span className="mono font-semibold text-[#f2af29]">
-                    {net.key === "fork" ? "Local Sandbox" : "Live Testnet"} (
-                    {net.hexChainId})
+                <p className="mt-1 text-xs leading-relaxed text-white/65">
+                  Optional — every demo and vault feature works immediately with
+                  no wallet extension. Connecting switches your wallet to{" "}
+                  <span className="font-semibold text-white">
+                    {net.key === "fork" ? "Local Sandbox" : "QDay Aevum Testnet"}
                   </span>{" "}
-                  before requesting account access.
+                  first.
                 </p>
               </div>
 
               <div className="flex flex-col gap-2">
                 {dedupedConnectors.map((connector) => (
-                  <InsetButton
+                  <button
                     key={connector.uid}
-                    variant="obsidian"
-                    size="sm"
+                    type="button"
                     disabled={Boolean(busyId)}
                     onClick={() => void handleConnect(connector)}
-                    className="w-full justify-between"
+                    className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-2xl border border-white/10 bg-[#11131d] px-3.5 py-2 font-sans text-xs font-semibold text-white transition-colors hover:border-white/22 hover:bg-white/[0.08] disabled:opacity-50"
                   >
                     <span>
                       {connector.name === "Injected"
                         ? "Browser Wallet (MetaMask / Rabby)"
                         : connector.name}
                     </span>
-                    <span className="mono text-[11px] text-[#f2af29]">
-                      {busyId === connector.uid ? "Switching..." : "EIP-6963"}
+                    <span className="text-[11px] font-medium text-white/50">
+                      {busyId === connector.uid ? "Connecting..." : "Connect →"}
                     </span>
-                  </InsetButton>
+                  </button>
                 ))}
               </div>
 
               {errorMsg && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-[#ad343e] bg-[#ad343e]/25 p-2.5 text-xs text-[#e0e0ce]"
+                  className="rounded-2xl border border-[#fb7185]/30 bg-[#fb7185]/12 p-3 text-xs leading-relaxed text-[#fb7185]"
                 >
                   {errorMsg}
                 </div>

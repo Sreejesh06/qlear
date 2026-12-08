@@ -5,22 +5,19 @@ import {
   receiveWithAuthorizationTypes,
   tusd8Domain,
 } from "@qlear/sdk/tusd8";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAddress, keccak256, toBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { GuidedNextStepBar } from "@/components/GuidedNextStepBar";
-import {
-  ExternalLinkIcon,
-  LockIcon,
-  RefreshIcon,
-  ShieldIcon,
-} from "@/components/Icons";
 import { StatusPill } from "@/components/StatusPill";
-import { AnnotatedText } from "@/components/ui/annotated-text";
-import { CinderLatchButton } from "@/components/ui/cinder-latch-button";
 import { CopyButton } from "@/components/ui/copy-button";
-import { InsetButton } from "@/components/ui/inset-button";
-import { SlideToConfirmButton } from "@/components/ui/slide-to-confirm-button";
 import {
   explorerTxUrl,
   formatTusd8,
@@ -73,7 +70,13 @@ interface TreasuryStateSnapshot {
   } | null;
 }
 
-export default function HybridTreasuryPage() {
+const SPEND_PRESETS = [
+  { label: "Starter AI", maxPerTx: "0.10", dailyCap: "0.50", minScore: "85" },
+  { label: "Growth API", maxPerTx: "0.25", dailyCap: "1.50", minScore: "80" },
+  { label: "Enterprise", maxPerTx: "1.00", dailyCap: "5.00", minScore: "90" },
+] as const;
+
+export default function VaultAndSpendLimitsPage() {
   const { net, deployments, relayStatus, telemetry, selectNetwork } =
     useNetwork();
   const { bundle, recordSessionTreasury, signDigestWithQuantumSeal } =
@@ -81,21 +84,19 @@ export default function HybridTreasuryPage() {
 
   const [snap, setSnap] = useState<TreasuryStateSnapshot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirmFreezeArmed, setConfirmFreezeArmed] = useState(false);
+  const [showTechVaultIds, setShowTechVaultIds] = useState(false);
   const [feedback, setFeedback] = useState<{
     kind: "good" | "bad";
     text: string;
     txHash?: Hex;
   } | null>(null);
 
-  // Deposit inputs
   const [depositAmountStr, setDepositAmountStr] = useState("0.50");
-
-  // Mandate inputs
   const [maxPerTxStr, setMaxPerTxStr] = useState("0.25");
   const [dailyCapStr, setDailyCapStr] = useState("1.50");
   const [minScoreStr, setMinScoreStr] = useState("80");
 
-  // Live checkOrder() preflight inputs
   const [preflightHandle, setPreflightHandle] = useState("alpha-data.qday");
   const [preflightWallet, setPreflightWallet] = useState<string>(
     DEFAULT_ALPHA_VENDOR_WALLET,
@@ -109,7 +110,6 @@ export default function HybridTreasuryPage() {
     remainingDailyBudget: bigint;
   } | null>(null);
 
-  // Sovereignty plane inputs
   const [ceilingStr, setCeilingStr] = useState("15.00");
   const [rotationTarget, setRotationTarget] = useState("");
   const loadReqIdRef = useRef(0);
@@ -117,6 +117,7 @@ export default function HybridTreasuryPage() {
   useEffect(() => {
     setFeedback(null);
     setPreflightResult(null);
+    setConfirmFreezeArmed(false);
   }, [net.chain.id]);
 
   useEffect(() => {
@@ -321,14 +322,12 @@ export default function HybridTreasuryPage() {
         error?: string;
       };
       if (!res.ok || !json.sessionTreasury || !json.hash) {
-        throw new Error(
-          json.error ?? "Failed to create personal demo vault.",
-        );
+        throw new Error(json.error ?? "Failed to create personal vault.");
       }
       recordSessionTreasury(net.chain.id, json.sessionTreasury);
       setFeedback({
         kind: "good",
-        text: `Personal Demo Vault ${shortHex(json.sessionTreasury, 8, 6)} created and bound to your browser's ML-DSA-65 post-quantum key. All controls below are now unlocked.`,
+        text: `Personal Vault ${shortHex(json.sessionTreasury, 6, 4)} created with zero gas and linked to your browser's quantum-safe recovery lock.`,
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -345,8 +344,7 @@ export default function HybridTreasuryPage() {
     setBusy("deposit");
     try {
       const amountRaw = parseTusd8(depositAmountStr);
-      if (amountRaw <= 0n)
-        throw new Error("Deposit amount must be > 0 tUSD8.");
+      if (amountRaw <= 0n) throw new Error("Deposit amount must be > 0.");
 
       const ownerKey = resolveActiveOwnerPrivateKey();
       const ownerAcct = privateKeyToAccount(ownerKey);
@@ -404,12 +402,12 @@ export default function HybridTreasuryPage() {
       });
       const json = (await res.json()) as { hash?: Hex; error?: string };
       if (!res.ok || !json.hash) {
-        throw new Error(json.error ?? "Gasless EIP-3009 deposit failed.");
+        throw new Error(json.error ?? "Gasless deposit failed.");
       }
 
       setFeedback({
         kind: "good",
-        text: `Added ${formatTusd8(amountRaw)} tUSD8 to your vault via EIP-3009 ReceiveWithAuthorization (0 gas paid by depositor).`,
+        text: `Added $${formatTusd8(amountRaw)} to your vault with zero gas fees.`,
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -435,7 +433,7 @@ export default function HybridTreasuryPage() {
         minScore > 100
       ) {
         throw new Error(
-          "Check spending rule bounds: 0 < Max/Tx <= Daily Cap and Min Vendor Score 0..100.",
+          "Check spend limit values: Max per payment must be <= Daily Cap, and Min Quality Score between 0 and 100.",
         );
       }
       const ownerKey = resolveActiveOwnerPrivateKey();
@@ -485,12 +483,12 @@ export default function HybridTreasuryPage() {
       });
       const json = (await res.json()) as { hash?: Hex; error?: string };
       if (!res.ok || !json.hash) {
-        throw new Error(json.error ?? "Configure mandate failed.");
+        throw new Error(json.error ?? "Failed to update spend limits.");
       }
 
       setFeedback({
         kind: "good",
-        text: `Saved AI spending rules for agent ${shortHex(bundle.agentSession.address, 6, 4)}: ${formatTusd8(maxPerTx)} tUSD8/tx limit, ${formatTusd8(dailyCap)} tUSD8/day limit, min vendor score ${minScore}.`,
+        text: `Updated spend limits: $${formatTusd8(maxPerTx)} per payment, $${formatTusd8(dailyCap)} daily cap, min vendor score ${minScore}/100.`,
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -507,9 +505,7 @@ export default function HybridTreasuryPage() {
     setBusy("preflight");
     try {
       if (!isAddress(preflightWallet.trim())) {
-        throw new Error(
-          "Enter a valid 0x payee wallet address for simulation.",
-        );
+        throw new Error("Enter a valid 0x vendor wallet address.");
       }
       const amountRaw = parseTusd8(preflightAmount);
       const client = createBrowserPublicClient(net.chain.id);
@@ -541,7 +537,7 @@ export default function HybridTreasuryPage() {
       setPreflightResult({
         allowed,
         reasonCode: code,
-        reasonLabel: POLICY_VIOLATION_LABELS[code] ?? `Violation(${code})`,
+        reasonLabel: POLICY_VIOLATION_LABELS[code] ?? `Blocked (${code})`,
         currentStrikes: Number(currentStrikes),
         remainingDailyBudget,
       });
@@ -597,14 +593,13 @@ export default function HybridTreasuryPage() {
         error?: string;
       };
       if (!res.ok || !json.hash) {
-        throw new Error(
-          json.error ?? "Failed to trigger ECDSA emergency brake.",
-        );
+        throw new Error(json.error ?? "Failed to freeze vault.");
       }
 
+      setConfirmFreezeArmed(false);
       setFeedback({
         kind: "good",
-        text: `Emergency Freeze engaged (${json.gasUsed ? `${Number(json.gasUsed).toLocaleString("en-US")} gas` : "29,953 gas"}). All outgoing AI payments are paused until you sign an ML-DSA-65 post-quantum unlock on the right.`,
+        text: "Vault frozen immediately. All outgoing payments are paused until you unlock with your Quantum Recovery Lock.",
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -654,18 +649,14 @@ export default function HybridTreasuryPage() {
           pqcSignature,
         }),
       });
-      const json = (await res.json()) as {
-        hash?: Hex;
-        gasUsed?: string;
-        error?: string;
-      };
+      const json = (await res.json()) as { hash?: Hex; error?: string };
       if (!res.ok || !json.hash) {
-        throw new Error(json.error ?? "Quantum-sealed unfreeze failed.");
+        throw new Error(json.error ?? "Quantum unlock failed.");
       }
 
       setFeedback({
         kind: "good",
-        text: `Verified 3,309-byte ML-DSA-65 signature on-chain (${Number(json.gasUsed ?? 0).toLocaleString("en-US")} gas): Vault unlocked.`,
+        text: "Quantum-proof recovery signature verified on-chain: your vault is active again.",
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -683,7 +674,7 @@ export default function HybridTreasuryPage() {
     try {
       const newCeiling = parseTusd8(ceilingStr);
       if (newCeiling <= 0n) {
-        throw new Error("Daily ceiling must be greater than 0 tUSD8.");
+        throw new Error("Daily ceiling must be greater than $0.");
       }
       const client = createBrowserPublicClient(net.chain.id);
       const ownerAcct = privateKeyToAccount(resolveActiveOwnerPrivateKey());
@@ -722,14 +713,12 @@ export default function HybridTreasuryPage() {
       });
       const json = (await res.json()) as { hash?: Hex; error?: string };
       if (!res.ok || !json.hash) {
-        throw new Error(
-          json.error ?? "Quantum-sealed daily ceiling update failed.",
-        );
+        throw new Error(json.error ?? "Daily cap update failed.");
       }
 
       setFeedback({
         kind: "good",
-        text: `Changed daily vault spending ceiling to ${formatTusd8(newCeiling)} tUSD8 with ML-DSA-65 Quantum Seal.`,
+        text: `Updated vault daily ceiling to $${formatTusd8(newCeiling)} with quantum-safe verification.`,
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -746,7 +735,7 @@ export default function HybridTreasuryPage() {
     setBusy("rotate");
     try {
       if (!isAddress(rotationTarget.trim())) {
-        throw new Error("Enter a valid 0x replacement ECDSA owner address.");
+        throw new Error("Enter a valid 0x replacement owner address.");
       }
       const nextOwner = rotationTarget.trim() as Address;
       const client = createBrowserPublicClient(net.chain.id);
@@ -792,12 +781,12 @@ export default function HybridTreasuryPage() {
       });
       const json = (await res.json()) as { hash?: Hex; error?: string };
       if (!res.ok || !json.hash) {
-        throw new Error(json.error ?? "Quantum-sealed key rotation failed.");
+        throw new Error(json.error ?? "Owner key replacement failed.");
       }
 
       setFeedback({
         kind: "good",
-        text: `Replaced vault owner key in-place with ${shortHex(nextOwner, 8, 6)} under ML-DSA-65 Quantum Seal without moving vault balances.`,
+        text: `Replaced vault owner key in-place with ${shortHex(nextOwner, 6, 4)} using your Quantum Recovery Lock.`,
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -850,12 +839,12 @@ export default function HybridTreasuryPage() {
       });
       const json = (await res.json()) as { hash?: Hex; error?: string };
       if (!res.ok || !json.hash) {
-        throw new Error(json.error ?? "Quantum-sealed strike reset failed.");
+        throw new Error(json.error ?? "Agent strike reset failed.");
       }
 
       setFeedback({
         kind: "good",
-        text: `Cleared 3-strike lockout on agent ${shortHex(bundle.agentSession.address, 6, 4)} using ML-DSA-65 Quantum Seal.`,
+        text: "Cleared 3-strike lockout on your AI agent with quantum-safe approval.",
         txHash: json.hash,
       });
       await loadTreasuryState();
@@ -872,172 +861,133 @@ export default function HybridTreasuryPage() {
       bundle!.pqc.publicKeyHash.toLowerCase();
 
   return (
-    <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
-      {/* Header + 4 Oversized 28px Azeret Mono KPI Cards */}
-      <section className="console-chassis relative overflow-hidden p-5 md:p-6">
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
-        />
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pt-10 pb-8 sm:px-6">
+      {/* Header + Personal Vault Callout + 4 Summary Metric Cards */}
+      <section className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="rounded bg-[#f2af29] px-2.5 py-0.5 font-mono text-xs font-bold text-[#000000]">
-                03 · VAULT &amp; RULES
-              </span>
-              <span className="mono text-xs text-[#e0e0ce]/65">
-                Fast Everyday Rules + NIST FIPS 204 ML-DSA-65 Root Seal
-              </span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-1 text-xs font-semibold text-white/80">
+              Smart Spend Controls &amp; Quantum Recovery
             </div>
-            <h1 className="font-display text-3xl leading-[1.14] font-extrabold tracking-[-0.03em] text-[#e0e0ce] md:text-[38px]">
-              Vault Balance, AI Spending Rules &amp;{" "}
-              <AnnotatedText variant="underline" color="text-[#f2af29]">
-                Quantum Lock
-              </AnnotatedText>
+            <h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.025em] text-white sm:text-5xl">
+              Vault &amp; Spend Limits
             </h1>
-            <p className="mt-2.5 max-w-[60ch] text-[15px] leading-relaxed text-[#e0e0ce]/80">
-              Everyday actions — adding funds, setting AI agent limits, and
-              flipping the 29,953-gas Emergency Freeze Switch — run at normal
-              EVM speed. High-stakes changes like unlocking a frozen vault,
-              raising daily ceilings, or replacing a stolen owner key require a
-              3,309-byte{" "}
-              <code className="mono text-[#f2af29]">ML-DSA-65</code>{" "}
-              post-quantum signature.
+            <p className="mt-3 text-base leading-relaxed text-white/72">
+              Give AI agents scoped per-payment and daily caps, freeze outgoing
+              spend in one tap if something looks wrong, and protect vault
+              ownership behind a quantum-safe recovery lock.
             </p>
           </div>
 
-          <InsetButton
-            variant="obsidian"
-            size="md"
+          <button
+            type="button"
             onClick={() => void loadTreasuryState()}
+            className="btn-pill-glass min-h-10 px-4 py-2 text-xs sm:text-sm"
           >
-            <RefreshIcon size={13} />
-            <span>Refresh Vault</span>
-          </InsetButton>
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
         </div>
 
-        {/* Inviting Personal Demo Vault Banner when viewing shared genesis vault */}
+        {/* Personal Vault Banner */}
         {!sessionBoundToBrowserPqc && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#f2af29]/55 bg-[#000000] p-4">
-            <div className="max-w-[62ch]">
-              <div className="font-sans text-sm font-bold text-[#f2af29]">
+          <div className="glass-card flex flex-wrap items-center justify-between gap-4 border-[#a371f4]/35 p-6">
+            <div className="max-w-xl">
+              <div className="font-display text-lg font-bold text-white">
                 {snap
-                  ? `Viewing Shared Public Vault (${shortHex(snap.address, 6, 4)})`
-                  : "Create Your Own Quantum-Sealed Demo Vault"}
+                  ? "Viewing Shared Demo Vault"
+                  : "Create Your Own Personal Vault"}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-[#e0e0ce]/80">
+              <p className="m-0 mt-1 text-sm leading-relaxed text-white/70">
                 {relayStatus.enabled
-                  ? "Deploy a personal vault bound to your browser's ML-DSA-65 post-quantum key in 1 click (zero gas) so you can add funds, test the Emergency Freeze Switch, and sign real lattice unlocks."
+                  ? "Deploy an isolated vault linked to your browser's quantum-safe recovery key in one click—with zero gas fees—to test deposits, spend caps, and emergency freeze."
                   : telemetry.forkReachable && net.key !== "fork"
-                    ? "You can run free payment simulations against the live Chain 44005 vault below right now, or switch to Local Sandbox (440050) to create a personal demo vault and mine live ML-DSA-65 transactions."
-                    : "You can run free payment dry-runs against the live Chain 44005 vault right now. Connect a funded wallet or start Local Sandbox (440050) to deploy a personal vault."}
+                    ? "You can test payment rules for free below right now, or switch to Local Sandbox to create a personal vault and run live freeze and recovery transactions."
+                    : "You can test payment rules for free below right now against the live Chain 44005 vault."}
               </p>
             </div>
 
             {relayStatus.enabled ? (
-              <CinderLatchButton
+              <button
+                type="button"
                 disabled={Boolean(busy)}
                 onClick={() => void handleProvisionIsolatedTreasury()}
+                className="btn-pill-accent min-h-11 px-6 py-2.5 text-sm"
               >
-                <ShieldIcon size={15} className="text-[#f2af29]" />
+                <ShieldCheck size={16} aria-hidden="true" />
                 <span>
                   {busy === "provision"
                     ? "Creating Personal Vault..."
-                    : "Create Personal Demo Vault (Gasless)"}
+                    : "Create Personal Vault (No Gas Needed)"}
                 </span>
-              </CinderLatchButton>
+              </button>
             ) : (
               telemetry.forkReachable &&
               net.key !== "fork" && (
-                <InsetButton
-                  variant="gold"
-                  size="md"
+                <button
+                  type="button"
                   onClick={() => void selectNetwork("fork")}
+                  className="btn-pill-white min-h-11 px-5 py-2.5 text-sm"
                 >
                   Switch to Local Sandbox
-                </InsetButton>
+                </button>
               )
             )}
           </div>
         )}
 
-        {/* 4 Oversized 28px Azeret Mono KPI Cards */}
+        {/* 4 Summary Metric Cards */}
         {snap && (
-          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[#e0e0ce]/14 pt-5 lg:grid-cols-4">
-            <div className="relative overflow-hidden rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-4">
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs font-medium text-[#e0e0ce]/65">
-                  Vault Balance
-                </span>
-                <CopyButton
-                  value={snap.address}
-                  label="Copy"
-                  className="min-h-6 px-2 py-0.5 text-[10px]"
-                />
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+            <div className="glass-card p-5">
+              <div className="text-xs font-medium text-white/46">
+                Vault Balance
               </div>
-              <div className="kpi-value mt-1.5 text-[24px] leading-none text-[#e0e0ce] md:text-[28px]">
-                {formatTusd8(snap.balanceRaw)}
+              <div className="kpi-value mt-2 text-2xl text-white sm:text-3xl">
+                ${formatTusd8(snap.balanceRaw)}
               </div>
-              <div className="mono mt-1 text-[11px] text-[#e0e0ce]/55">
-                tUSD8 · {shortHex(snap.address, 6, 4)}
+              <div className="mt-1 text-xs text-white/50">
+                Available tUSD8 balance
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-4">
-              <div
-                aria-hidden="true"
-                className={`absolute inset-x-0 top-0 h-[2px] ${
-                  snap.frozen ? "bg-[#ad343e]" : "bg-[#f2af29]"
-                }`}
-              />
-              <div className="font-sans text-xs font-medium text-[#e0e0ce]/65">
-                Vault Lock State
+            <div className="glass-card p-5">
+              <div className="text-xs font-medium text-white/46">Daily Cap</div>
+              <div className="kpi-value mt-2 text-2xl text-white sm:text-3xl">
+                ${formatTusd8(snap.dailyCeiling, 0)}
+              </div>
+              <div className="mt-1 text-xs text-white/50">
+                Spent today: ${formatTusd8(snap.spentToday)}
+              </div>
+            </div>
+
+            <div className="glass-card p-5">
+              <div className="text-xs font-medium text-white/46">
+                Auto-Refunded
+              </div>
+              <div className="kpi-value mt-2 text-2xl text-[#34d399] sm:text-3xl">
+                ${formatTusd8(snap.totalChargebacks)}
+              </div>
+              <div className="mt-1 text-xs text-white/50">
+                Returned from broken APIs
+              </div>
+            </div>
+
+            <div className="glass-card p-5">
+              <div className="text-xs font-medium text-white/46">
+                Security Status
               </div>
               <div
-                className={`kpi-value mt-1.5 text-[24px] leading-none md:text-[28px] ${
-                  snap.frozen ? "text-[#e0e0ce]" : "text-[#f2af29]"
+                className={`mt-2 font-display text-2xl font-bold sm:text-3xl ${
+                  snap.frozen ? "text-[#fb7185]" : "text-[#34d399]"
                 }`}
               >
-                {snap.frozen ? "FROZEN" : "ACTIVE"}
+                {snap.frozen ? "Frozen" : "Protected"}
               </div>
-              <div className="mono mt-1 text-[11px] text-[#e0e0ce]/60 tabular-nums">
-                Quantum Nonce #{snap.pqcNonce.toString()}
-              </div>
-            </div>
-
-            <div className="relative overflow-hidden rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-4">
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
-              />
-              <div className="font-sans text-xs font-medium text-[#e0e0ce]/65">
-                Chargebacks Returned
-              </div>
-              <div className="kpi-value mt-1.5 text-[24px] leading-none text-[#f2af29] md:text-[28px]">
-                {formatTusd8(snap.totalChargebacks)}
-              </div>
-              <div className="mono mt-1 text-[11px] text-[#e0e0ce]/55">
-                tUSD8 auto-refunded to vault
-              </div>
-            </div>
-
-            <div className="relative overflow-hidden rounded-lg border border-[#e0e0ce]/16 bg-[#000000] p-4">
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-[2px] bg-[#e0e0ce]/50"
-              />
-              <div className="font-sans text-xs font-medium text-[#e0e0ce]/65">
-                Daily Ceiling
-              </div>
-              <div className="kpi-value mt-1.5 text-[24px] leading-none text-[#e0e0ce] md:text-[28px]">
-                {formatTusd8(snap.dailyCeiling, 0)}
-              </div>
-              <div className="mono mt-1 text-[11px] text-[#e0e0ce]/55">
-                tUSD8 · Owner {shortHex(snap.owner, 6, 4)}
+              <div className="mt-1 text-xs text-white/50">
+                {snap.mandate?.lockedOut
+                  ? "Agent locked (3/3 strikes)"
+                  : "Quantum lock armed"}
               </div>
             </div>
           </div>
@@ -1047,120 +997,97 @@ export default function HybridTreasuryPage() {
       {feedback && (
         <div
           role={feedback.kind === "bad" ? "alert" : "status"}
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 text-xs md:text-sm ${
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 text-sm ${
             feedback.kind === "good"
-              ? "border-[#f2af29] bg-[#141414] text-[#e0e0ce]"
-              : "border-[#ad343e] bg-[#ad343e] text-[#e0e0ce]"
+              ? "border-[#34d399]/30 bg-[#34d399]/10 text-white"
+              : "border-[#fb7185]/30 bg-[#fb7185]/12 text-[#fb7185]"
           }`}
         >
           <span>{feedback.text}</span>
-          {feedback.txHash && (
-            <span className="mono text-xs font-semibold tabular-nums">
-              {explorerTxUrl(feedback.txHash, net.chain.id) ? (
-                <a
-                  href={explorerTxUrl(feedback.txHash, net.chain.id)!}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#f2af29] underline"
-                >
-                  {shortHex(feedback.txHash, 8, 6)}
-                  <ExternalLinkIcon size={11} />
-                </a>
-              ) : (
-                <span>Tx: {shortHex(feedback.txHash, 10, 8)}</span>
-              )}
-            </span>
+          {feedback.txHash && explorerTxUrl(feedback.txHash, net.chain.id) && (
+            <a
+              href={explorerTxUrl(feedback.txHash, net.chain.id)!}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-xs font-semibold text-white no-underline hover:bg-white/[0.15]"
+            >
+              <span>View Receipt</span>
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
           )}
         </div>
       )}
 
-      {/* Clean 2-Column Workflow */}
+      {/* 2-Column Workspace */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        {/* Left Column: Everyday Controls — Fast Standard Gas */}
+        {/* Left Column: Everyday Spend Controls */}
         <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between px-1">
-            <span className="font-mono text-xs font-bold tracking-wider text-[#e0e0ce] uppercase">
-              Everyday Controls — Fast Standard Gas
-            </span>
-            <span className="mono text-[11px] text-[#e0e0ce]/65">
-              ECDSA / EIP-3009
-            </span>
-          </div>
-
-          {/* 01 · Add Funds */}
-          <section className="console-chassis flex flex-col gap-3.5 p-5">
+          {/* Top Up Balance */}
+          <section className="glass-card flex flex-col gap-4 p-6">
             <div>
-              <span className="font-mono text-xs font-bold text-[#f2af29]">
-                01 · ADD FUNDS (ZERO GAS VIA EIP-3009)
-              </span>
-              <h2 className="mt-1 font-sans text-lg font-bold text-[#e0e0ce]">
-                Top Up Vault Balance
+              <div className="text-xs font-semibold text-white/46">
+                Add Funds
+              </div>
+              <h2 className="mt-1 font-display text-xl font-bold text-white">
+                Top Up Vault (No Gas Needed)
               </h2>
-              <p className="mt-0.5 text-xs text-[#e0e0ce]/74">
-                Signs an order-bound{" "}
-                <code className="mono text-[#f2af29]">
-                  ReceiveWithAuthorization
-                </code>{" "}
-                voucher so funds move into your vault without spending gas from
-                your wallet.
+              <p className="m-0 mt-1 text-xs leading-relaxed text-white/65">
+                Signs a gasless authorization so funds move into your vault
+                without needing native gas tokens.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-xs text-[#e0e0ce]/60">
-                Quick amount:
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
               {(["0.20", "0.50", "1.00"] as const).map((amt) => (
-                <InsetButton
+                <button
                   key={amt}
-                  variant={depositAmountStr === amt ? "gold" : "obsidian"}
-                  size="sm"
+                  type="button"
                   onClick={() => setDepositAmountStr(amt)}
-                  className="min-h-7 px-2.5 py-1 font-mono text-xs"
+                  className={`cursor-pointer rounded-full px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                    depositAmountStr === amt
+                      ? "bg-white text-[#06050a]"
+                      : "border border-white/12 bg-white/[0.05] text-white/75 hover:text-white"
+                  }`}
                 >
-                  {amt} tUSD8
-                </InsetButton>
+                  ${amt}
+                </button>
               ))}
             </div>
 
-            <div className="flex flex-col gap-2.5 md:flex-row">
+            <div className="flex flex-col gap-2.5 sm:flex-row">
               <input
                 type="text"
                 value={depositAmountStr}
                 onChange={(e) => setDepositAmountStr(e.target.value)}
-                aria-label="Deposit amount in tUSD8"
-                className="input-ledger mono tabular-nums md:max-w-40"
+                aria-label="Deposit amount"
+                className="input-ledger mono tabular-nums sm:max-w-36"
               />
-              <InsetButton
-                variant="gold"
-                size="md"
+              <button
+                type="button"
                 disabled={!snap || !relayStatus.enabled || Boolean(busy)}
                 onClick={() => void handleGaslessDeposit()}
-                className="flex-1"
+                className="btn-pill-white min-h-11 flex-1 px-5 py-2.5 text-sm"
               >
                 {busy === "deposit"
                   ? "Adding Funds..."
-                  : `Add ${depositAmountStr} tUSD8 (0 Gas)`}
-              </InsetButton>
+                  : `Add $${depositAmountStr} to Vault`}
+              </button>
             </div>
           </section>
 
-          {/* 02 · Set AI Spending Guardrails */}
-          <section className="console-chassis flex flex-col gap-3.5 p-5">
+          {/* Quick Spend Presets & Limits */}
+          <section className="glass-card flex flex-col gap-4 p-6">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <span className="font-mono text-xs font-bold text-[#f2af29]">
-                  02 · SET AI SPENDING GUARDRAILS
-                </span>
-                <h2 className="mt-1 font-sans text-lg font-bold text-[#e0e0ce]">
-                  Agent Per-Payment &amp; Daily Limits
+                <div className="text-xs font-semibold text-white/46">
+                  AI Agent Spend Rules
+                </div>
+                <h2 className="mt-1 font-display text-xl font-bold text-white">
+                  Per-Payment &amp; Daily Limits
                 </h2>
-                <p className="mt-0.5 text-xs text-[#e0e0ce]/74">
-                  Agent{" "}
-                  <span className="mono text-[#f2af29]">
-                    {shortHex(bundle?.agentSession.address, 6, 4)}
-                  </span>{" "}
-                  automatically locks out after 3 blocked attempts.
+                <p className="m-0 mt-1 text-xs leading-relaxed text-white/65">
+                  Pick a quick preset or set custom limits. Three blocked
+                  attempts automatically lock the agent.
                 </p>
               </div>
               {snap?.mandate && (
@@ -1169,82 +1096,71 @@ export default function HybridTreasuryPage() {
                     snap.mandate.lockedOut
                       ? "Agent Locked Out (3/3 Strikes)"
                       : snap.mandate.active
-                        ? "Mandate Active"
+                        ? "Spend Rules Active"
                         : "Sequenced"
                   }
                 />
               )}
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              <InsetButton
-                variant="obsidian"
-                size="sm"
-                onClick={() => {
-                  setMaxPerTxStr("0.10");
-                  setDailyCapStr("0.50");
-                  setMinScoreStr("85");
-                }}
-              >
-                Micro-API 0.10/tx
-              </InsetButton>
-              <InsetButton
-                variant="obsidian"
-                size="sm"
-                onClick={() => {
-                  setMaxPerTxStr("0.25");
-                  setDailyCapStr("1.50");
-                  setMinScoreStr("80");
-                }}
-              >
-                Standard Agent 0.25/tx
-              </InsetButton>
-              <InsetButton
-                variant="obsidian"
-                size="sm"
-                onClick={() => {
-                  setMaxPerTxStr("1.00");
-                  setDailyCapStr("5.00");
-                  setMinScoreStr("90");
-                }}
-              >
-                Procurement 1.00/tx
-              </InsetButton>
+            <div className="flex flex-wrap gap-2">
+              {SPEND_PRESETS.map((preset) => {
+                const isCurrent =
+                  maxPerTxStr === preset.maxPerTx &&
+                  dailyCapStr === preset.dailyCap;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setMaxPerTxStr(preset.maxPerTx);
+                      setDailyCapStr(preset.dailyCap);
+                      setMinScoreStr(preset.minScore);
+                    }}
+                    className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      isCurrent
+                        ? "bg-white text-[#06050a]"
+                        : "border border-white/12 bg-white/[0.05] text-white/75 hover:text-white"
+                    }`}
+                  >
+                    {preset.label} (${preset.maxPerTx}/tx)
+                  </button>
+                );
+              })}
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 text-xs">
-              <label className="font-medium text-[#e0e0ce]/82">
-                Max / Tx (tUSD8)
+              <label className="font-medium text-white/75">
+                Max / Payment
                 <input
                   type="text"
                   value={maxPerTxStr}
                   onChange={(e) => setMaxPerTxStr(e.target.value)}
-                  className="input-ledger mono mt-1 tabular-nums"
+                  className="input-ledger mono mt-1.5 tabular-nums"
                 />
               </label>
-              <label className="font-medium text-[#e0e0ce]/82">
-                Daily Cap (tUSD8)
+              <label className="font-medium text-white/75">
+                Daily Cap
                 <input
                   type="text"
                   value={dailyCapStr}
                   onChange={(e) => setDailyCapStr(e.target.value)}
-                  className="input-ledger mono mt-1 tabular-nums"
+                  className="input-ledger mono mt-1.5 tabular-nums"
                 />
               </label>
-              <label className="font-medium text-[#e0e0ce]/82">
-                Min Vendor Score
+              <label className="font-medium text-white/75">
+                Min Quality
                 <input
                   type="text"
                   value={minScoreStr}
                   onChange={(e) => setMinScoreStr(e.target.value)}
-                  className="input-ledger mono mt-1 tabular-nums"
+                  className="input-ledger mono mt-1.5 tabular-nums"
                 />
               </label>
             </div>
 
-            <InsetButton
-              variant="obsidian"
-              size="md"
+            <button
+              type="button"
               disabled={
                 !snap ||
                 !relayStatus.enabled ||
@@ -1252,248 +1168,238 @@ export default function HybridTreasuryPage() {
                 Boolean(snap.mandate?.lockedOut)
               }
               onClick={() => void handleConfigureMandate()}
-              className="w-full"
+              className="btn-pill-glass min-h-11 w-full px-5 py-2.5 text-sm"
             >
               {snap?.mandate?.lockedOut
-                ? "Agent Locked (3/3 Strikes) — Reset on Right with Quantum Seal"
+                ? "Agent Locked — Clear Lockout Under Quantum Recovery Lock"
                 : busy === "mandate"
-                  ? "Saving Guardrails..."
-                  : "Save AI Spending Guardrails"}
-            </InsetButton>
+                  ? "Saving Limits..."
+                  : "Save Spend Limits"}
+            </button>
           </section>
 
-          {/* 03 · Dry-Run a Payment Check (Free Simulation) */}
-          <section className="console-chassis flex flex-col gap-3.5 p-5">
+          {/* Free Rule Simulator */}
+          <section className="glass-card flex flex-col gap-4 p-6">
             <div>
-              <span className="font-mono text-xs font-bold text-[#f2af29]">
-                03 · DRY-RUN A PAYMENT CHECK (FREE SIMULATION)
-              </span>
-              <h2 className="mt-1 font-sans text-lg font-bold text-[#e0e0ce]">
-                Test If the Vault Would Allow or Block a Payment
+              <div className="text-xs font-semibold text-white/46">
+                Dry-Run Simulator
+              </div>
+              <h2 className="mt-1 font-display text-xl font-bold text-white">
+                Test a Payment Rule for Free
               </h2>
-              <p className="mt-0.5 text-xs text-[#e0e0ce]/74">
-                Calls <code className="mono text-[#f2af29]">checkOrder()</code>{" "}
-                read-only on-chain (works anytime with zero gas or wallet).
+              <p className="m-0 mt-1 text-xs leading-relaxed text-white/65">
+                Check whether your vault would approve or block a payment right
+                now—costs zero gas and requires no wallet.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              <InsetButton
-                variant="obsidian"
-                size="sm"
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
                 onClick={() => {
                   setPreflightHandle("alpha-data.qday");
                   setPreflightWallet(DEFAULT_ALPHA_VENDOR_WALLET);
                   setPreflightAmount("0.05");
                 }}
+                className="btn-pill-glass px-3 py-1.5 text-xs"
               >
-                Valid Vendor (0.05)
-              </InsetButton>
-              <InsetButton
-                variant="obsidian"
-                size="sm"
+                Verified Vendor ($0.05)
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setPreflightHandle("alpha-data.qday");
                   setPreflightWallet(DEFAULT_ALPHA_VENDOR_WALLET);
                   setPreflightAmount("0.90");
                 }}
+                className="btn-pill-glass px-3 py-1.5 text-xs"
               >
-                Over Cap (0.90)
-              </InsetButton>
-              <InsetButton
-                variant="obsidian"
-                size="sm"
+                Over Cap ($0.90)
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setPreflightHandle("rogue-drain.unverified");
                   setPreflightWallet(ROGUE_INJECTION_WALLET);
                   setPreflightAmount("4.50");
                 }}
+                className="btn-pill-glass px-3 py-1.5 text-xs"
               >
-                Rogue Wallet (0xdEAD...bEEF)
-              </InsetButton>
+                Unverified Wallet ($4.50)
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 text-xs md:grid-cols-2">
-              <label className="font-medium text-[#e0e0ce]/82">
-                Vendor Handle (ERC-8004)
+            <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
+              <label className="font-medium text-white/75">
+                Vendor Handle
                 <input
                   type="text"
                   value={preflightHandle}
                   onChange={(e) => setPreflightHandle(e.target.value)}
-                  className="input-ledger mono mt-1"
+                  className="input-ledger mono mt-1.5"
                 />
               </label>
-              <label className="font-medium text-[#e0e0ce]/82">
-                Amount (tUSD8, 6 dec)
+              <label className="font-medium text-white/75">
+                Amount ($)
                 <input
                   type="text"
                   value={preflightAmount}
                   onChange={(e) => setPreflightAmount(e.target.value)}
-                  className="input-ledger mono mt-1 tabular-nums"
+                  className="input-ledger mono mt-1.5 tabular-nums"
                 />
               </label>
             </div>
 
-            <label className="text-xs font-medium text-[#e0e0ce]/82">
-              Destination Wallet Address
+            <label className="text-xs font-medium text-white/75">
+              Vendor Wallet Address
               <input
                 type="text"
                 value={preflightWallet}
                 onChange={(e) => setPreflightWallet(e.target.value)}
-                className="input-ledger mono mt-1 tabular-nums"
+                className="input-ledger mono mt-1.5 tabular-nums"
               />
             </label>
 
-            <InsetButton
-              variant="gold"
-              size="md"
+            <button
+              type="button"
               disabled={!snap || Boolean(busy)}
               onClick={() => void handleCheckOrderPreflight()}
-              className="w-full"
+              className="btn-pill-white min-h-11 w-full px-5 py-2.5 text-sm"
             >
               {busy === "preflight"
-                ? "Simulating Payment On-Chain..."
-                : "Simulate Payment Check (Free eth_call)"}
-            </InsetButton>
+                ? "Checking..."
+                : "Test Payment Rule (Free)"}
+            </button>
 
             {preflightResult && (
               <div
                 role="status"
-                className={`rounded-lg border p-3.5 text-xs ${
+                className={`rounded-2xl border p-4 text-xs ${
                   preflightResult.allowed
-                    ? "border-[#f2af29] bg-[#000000] text-[#e0e0ce]"
-                    : "border-[#ad343e] bg-[#000000] text-[#e0e0ce]"
+                    ? "border-[#34d399]/30 bg-[#34d399]/10 text-[#34d399]"
+                    : "border-[#fb7185]/30 bg-[#fb7185]/12 text-[#fb7185]"
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span
-                    className={`rounded px-2 py-0.5 font-mono text-xs font-bold ${
-                      preflightResult.allowed
-                        ? "bg-[#f2af29] text-[#000000]"
-                        : "bg-[#ad343e] text-[#e0e0ce]"
-                    }`}
-                  >
+                <div className="flex items-center justify-between font-semibold">
+                  <span>
                     {preflightResult.allowed
-                      ? "PASS · ALLOWED"
-                      : `BLOCK · ${preflightResult.reasonLabel}`}
+                      ? "Approved — Within Spend Limits"
+                      : `Blocked — ${preflightResult.reasonLabel}`}
                   </span>
-                  <span className="mono text-[11px] text-[#e0e0ce]/75 tabular-nums">
+                  <span className="mono tabular-nums">
                     Strikes: {preflightResult.currentStrikes}/3
                   </span>
                 </div>
-                <div className="mono mt-2 text-[11px] text-[#e0e0ce]/75 tabular-nums">
-                  Remaining Daily Agent Budget:{" "}
-                  {formatTusd8(preflightResult.remainingDailyBudget)} tUSD8
+                <div className="mt-1 text-white/70">
+                  Remaining daily budget:{" "}
+                  <strong className="mono text-white">
+                    ${formatTusd8(preflightResult.remainingDailyBudget)}
+                  </strong>
                 </div>
               </div>
             )}
           </section>
 
-          {/* 04 · Emergency Freeze Switch */}
-          <section className="console-chassis relative flex flex-col gap-3.5 overflow-hidden p-5">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-[2px] bg-[#ad343e]"
-            />
-            <div className="flex items-center justify-between">
+          {/* Clean Tactile Freeze Vault Control */}
+          <section className="glass-card flex flex-col gap-4 p-6">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <span className="font-mono text-xs font-bold text-[#f2af29]">
-                  04 · EMERGENCY FREEZE SWITCH (29,953 GAS)
-                </span>
-                <h2 className="mt-1 font-sans text-lg font-bold text-[#e0e0ce]">
-                  Instant Outgoing Payment Brake
+                <div className="text-xs font-semibold text-[#fb7185]">
+                  Emergency Brake
+                </div>
+                <h2 className="mt-1 font-display text-xl font-bold text-white">
+                  Freeze Vault
                 </h2>
               </div>
-              {snap?.frozen && <StatusPill status="Treasury Frozen" />}
+              {snap?.frozen && <StatusPill status="Vault Frozen" />}
             </div>
-            <p className="text-xs leading-relaxed text-[#e0e0ce]/76">
-              Pauses every outgoing AI payment in 29,953 gas. The brake key can
-              only freeze — it can never spend funds or unlock the vault.
+
+            <p className="m-0 text-xs leading-relaxed text-white/65">
+              Pauses every outgoing payment immediately. Once frozen, only your
+              Quantum Recovery Lock can unfreeze the vault.
             </p>
 
-            <SlideToConfirmButton
-              confirmed={Boolean(snap?.frozen)}
-              disabled={
-                !snap || snap.frozen || !relayStatus.enabled || Boolean(busy)
-              }
-              label={
-                busy === "brake"
-                  ? "Engaging Emergency Freeze..."
-                  : "Slide to freeze all outgoing payments"
-              }
-              confirmedLabel="Vault Frozen — Unlock with ML-DSA-65 Seal"
-              onConfirm={() => void handleTriggerFastBrake()}
-            />
-
-            <InsetButton
-              variant="crimson"
-              size="sm"
-              disabled={
-                !snap || snap.frozen || !relayStatus.enabled || Boolean(busy)
-              }
-              onClick={() => void handleTriggerFastBrake()}
-              className="w-full"
-            >
-              <LockIcon size={13} />
-              <span>
-                {snap?.frozen
-                  ? "Vault Is Frozen"
-                  : busy === "brake"
-                    ? "Freezing Vault..."
-                    : "Engage Emergency Freeze Switch"}
-              </span>
-            </InsetButton>
+            {snap?.frozen ? (
+              <div className="rounded-2xl border border-[#fb7185]/30 bg-[#fb7185]/10 px-4 py-3 text-xs font-semibold text-[#fb7185]">
+                Vault is currently frozen. Use{" "}
+                <strong className="text-white">Unfreeze Vault</strong> under
+                Quantum Recovery Lock to resume payments.
+              </div>
+            ) : !confirmFreezeArmed ? (
+              <button
+                type="button"
+                disabled={!snap || !relayStatus.enabled || Boolean(busy)}
+                onClick={() => setConfirmFreezeArmed(true)}
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#fb7185]/35 bg-[#fb7185]/14 px-5 py-2.5 font-sans text-sm font-semibold text-[#fb7185] transition-colors hover:bg-[#fb7185]/22 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Lock size={15} aria-hidden="true" />
+                <span>Freeze Vault</span>
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-[#fb7185]/35 bg-[#fb7185]/10 p-3.5">
+                <span className="text-xs font-semibold text-white">
+                  Confirm emergency freeze? Outgoing AI payments will pause
+                  immediately.
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => void handleTriggerFastBrake()}
+                    className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#fb7185] px-4 py-2 font-sans text-xs font-semibold text-[#06050a] hover:opacity-90 disabled:opacity-50"
+                  >
+                    {busy === "brake"
+                      ? "Freezing Vault..."
+                      : "Yes, Freeze Vault Now"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => setConfirmFreezeArmed(false)}
+                    className="btn-pill-glass min-h-10 px-4 py-2 text-xs"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         </div>
 
-        {/* Right Column: Post-Quantum Vault Lock — NIST ML-DSA-65 */}
+        {/* Right Column: Quantum Recovery Lock */}
         <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between px-1">
-            <span className="font-mono text-xs font-bold tracking-wider text-[#f2af29] uppercase">
-              Post-Quantum Vault Lock — NIST ML-DSA-65
-            </span>
-            <span className="mono text-[11px] text-[#e0e0ce]/65">
-              3,309-Byte Lattice Proof
-            </span>
-          </div>
-
-          <section className="relative flex flex-col gap-4 overflow-hidden rounded-xl border border-[#f2af29]/45 bg-[#000000] p-5 text-[#e0e0ce] shadow-[0_18px_36px_rgba(0,0,0,0.45)] md:p-6">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-[2px] bg-[#f2af29]"
-            />
-
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#e0e0ce]/16 pb-4">
+          <section className="glass-card flex flex-col gap-5 p-6 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/8 pb-5">
               <div>
-                <h2 className="font-sans text-xl font-bold text-[#e0e0ce]">
-                  Root Vault Overrides (Hybrid ECDSA + ML-DSA-65)
+                <div className="text-xs font-semibold text-[#d8b4fe]">
+                  NIST FIPS 204 ML-DSA-65 Protection
+                </div>
+                <h2 className="mt-1 font-display text-2xl font-bold text-white">
+                  Quantum Recovery Lock
                 </h2>
-                <p className="mt-1 max-w-[54ch] text-xs leading-relaxed text-[#e0e0ce]/74">
-                  Every action below verifies a full 1,952-byte{" "}
-                  <code className="mono text-[#f2af29]">ML-DSA-65</code> public
-                  key and 3,309-byte lattice signature on-chain — so a stolen or
-                  quantum-broken ECDSA key alone is powerless.
+                <p className="m-0 mt-2 text-sm leading-relaxed text-white/70">
+                  High-impact changes require your browser&apos;s quantum-safe
+                  recovery signature so a stolen standard key can never unfreeze
+                  your vault, raise limits, or take ownership.
                 </p>
               </div>
-              <StatusPill status="Quantum Seal Active" />
+              <StatusPill status="Quantum Lock Active" />
             </div>
 
-            {/* Action 1: Unlock Frozen Vault */}
-            <div className="flex flex-col gap-2.5 rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-4">
+            {/* 1. Unfreeze Vault */}
+            <div className="glass-subcard flex flex-col gap-3 p-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-sans text-sm font-bold text-[#e0e0ce]">
-                  Unlock Frozen Vault
+                <h3 className="m-0 font-sans text-sm font-semibold text-white">
+                  Unfreeze Vault
                 </h3>
-                <code className="mono text-[11px] text-[#f2af29]">
-                  unfreezeWithQuantumSeal
-                </code>
+                <span className="text-xs text-white/46">3,309B Proof</span>
               </div>
-              <p className="text-xs leading-relaxed text-[#e0e0ce]/74">
-                Even if an attacker steals your classical ECDSA owner key, they
-                cannot unfreeze a paused vault without your 3,309-byte ML-DSA-65
-                lattice signature.
+              <p className="m-0 text-xs leading-relaxed text-white/65">
+                Resume outgoing payments on a frozen vault by signing with your
+                quantum-safe recovery key.
               </p>
-              <CinderLatchButton
+              <button
+                type="button"
                 disabled={
                   !snap ||
                   !snap.frozen ||
@@ -1502,32 +1408,30 @@ export default function HybridTreasuryPage() {
                   Boolean(busy)
                 }
                 onClick={() => void handleQuantumUnfreeze()}
-                className="w-full"
+                className="btn-pill-accent min-h-10 w-full px-4 py-2 text-xs sm:text-sm"
               >
                 {busy === "unfreeze"
-                  ? "Verifying 3,309B ML-DSA-65 Seal On-Chain..."
-                  : "Sign ML-DSA-65 Seal & Unlock Vault"}
-              </CinderLatchButton>
+                  ? "Verifying Quantum Signature..."
+                  : "Unfreeze Vault"}
+              </button>
             </div>
 
-            {/* Action 2: Reset Locked Agent */}
-            <div className="flex flex-col gap-2.5 rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-4">
+            {/* 2. Clear Agent Lockout */}
+            <div className="glass-subcard flex flex-col gap-3 p-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-sans text-sm font-bold text-[#e0e0ce]">
-                  Reset Locked Agent
+                <h3 className="m-0 font-sans text-sm font-semibold text-white">
+                  Clear 3-Strike Agent Lockout
                 </h3>
-                <code className="mono text-[11px] text-[#f2af29]">
-                  resetAgentStrikesWithQuantumSeal
-                </code>
+                <span className="text-xs text-white/46">
+                  {snap?.mandate ? `${snap.mandate.strikes}/3 strikes` : "0/3"}
+                </span>
               </div>
-              <p className="text-xs leading-relaxed text-[#e0e0ce]/74">
-                After 3 blocked rogue payments, an AI agent is locked out
-                on-chain. Re-arming it requires a post-quantum seal so a
-                compromised classical key cannot clear its own strikes.
+              <p className="m-0 text-xs leading-relaxed text-white/65">
+                Reset strike counters and re-enable an AI agent after reviewing
+                blocked payment attempts.
               </p>
-              <InsetButton
-                variant="gold"
-                size="md"
+              <button
+                type="button"
                 disabled={
                   !snap ||
                   !sessionBoundToBrowserPqc ||
@@ -1535,54 +1439,49 @@ export default function HybridTreasuryPage() {
                   Boolean(busy)
                 }
                 onClick={() => void handleResetStrikesWithQuantumSeal()}
-                className="w-full"
+                className="btn-pill-glass min-h-10 w-full px-4 py-2 text-xs sm:text-sm"
               >
                 {busy === "reset-strikes"
-                  ? "Verifying ML-DSA-65 Strike Reset..."
-                  : "Sign ML-DSA-65 Seal & Reset Agent Strikes"}
-              </InsetButton>
+                  ? "Resetting Agent..."
+                  : "Reset Agent Lockout"}
+              </button>
             </div>
 
-            {/* Action 3: Change Daily Ceiling */}
-            <div className="flex flex-col gap-2.5 rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-sans text-sm font-bold text-[#e0e0ce]">
-                  Change Daily Ceiling
-                </h3>
-                <code className="mono text-[11px] text-[#f2af29]">
-                  updateTreasuryCeilingWithQuantumSeal
-                </code>
-              </div>
-              <p className="text-xs leading-relaxed text-[#e0e0ce]/74">
-                Raising or tightening the vault&apos;s global daily{" "}
-                <code className="mono">tUSD8</code> cap requires hybrid ECDSA +
-                ML-DSA-65 approval, preventing a stolen key from lifting outflow
-                limits.
+            {/* 3. Update Daily Ceiling */}
+            <div className="glass-subcard flex flex-col gap-3 p-4">
+              <h3 className="m-0 font-sans text-sm font-semibold text-white">
+                Change Global Daily Cap
+              </h3>
+              <p className="m-0 text-xs leading-relaxed text-white/65">
+                Prevent an attacker from lifting daily withdrawal limits without
+                your quantum-safe signature.
               </p>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {(["5.00", "15.00", "50.00"] as const).map((cap) => (
-                  <InsetButton
+                  <button
                     key={cap}
-                    variant={ceilingStr === cap ? "gold" : "obsidian"}
-                    size="sm"
+                    type="button"
                     onClick={() => setCeilingStr(cap)}
-                    className="min-h-7 px-2.5 py-1 font-mono text-xs"
+                    className={`cursor-pointer rounded-full px-3 py-1 font-mono text-xs font-semibold ${
+                      ceilingStr === cap
+                        ? "bg-white text-[#06050a]"
+                        : "border border-white/12 bg-white/[0.05] text-white/75"
+                    }`}
                   >
-                    {cap} tUSD8
-                  </InsetButton>
+                    ${cap}/day
+                  </button>
                 ))}
               </div>
-              <div className="flex flex-col gap-2 md:flex-row">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   type="text"
                   value={ceilingStr}
                   onChange={(e) => setCeilingStr(e.target.value)}
-                  aria-label="New daily ceiling in tUSD8"
-                  className="input-ledger mono tabular-nums md:max-w-36"
+                  aria-label="New daily cap"
+                  className="input-ledger mono tabular-nums sm:max-w-32"
                 />
-                <InsetButton
-                  variant="obsidian"
-                  size="md"
+                <button
+                  type="button"
                   disabled={
                     !snap ||
                     !sessionBoundToBrowserPqc ||
@@ -1590,40 +1489,35 @@ export default function HybridTreasuryPage() {
                     Boolean(busy)
                   }
                   onClick={() => void handleQuantumUpdateCeiling()}
-                  className="flex-1"
+                  className="btn-pill-glass min-h-10 flex-1 px-4 py-2 text-xs sm:text-sm"
                 >
                   {busy === "ceiling"
-                    ? "Verifying ML-DSA-65 Ceiling Seal..."
-                    : `Update Ceiling to ${ceilingStr} tUSD8`}
-                </InsetButton>
+                    ? "Updating..."
+                    : `Set Daily Cap to $${ceilingStr}`}
+                </button>
               </div>
             </div>
 
-            {/* Action 4: Replace Stolen Owner Key In-Place */}
-            <div className="flex flex-col gap-2.5 rounded-lg border border-[#e0e0ce]/16 bg-[#141414] p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-sans text-sm font-bold text-[#e0e0ce]">
-                  Replace Stolen Owner Key In-Place
-                </h3>
-                <code className="mono text-[11px] text-[#f2af29]">
-                  rotateOwnerWithQuantumSeal
-                </code>
-              </div>
-              <p className="text-xs leading-relaxed text-[#e0e0ce]/74">
-                If your daily ECDSA key is ever exposed, sign once with your
-                ML-DSA-65 root key to swap in a fresh owner address immediately
-                — without moving a single <code className="mono">tUSD8</code>.
+            {/* 4. Recover & Replace Owner Key */}
+            <div className="glass-subcard flex flex-col gap-3 p-4">
+              <h3 className="m-0 font-sans text-sm font-semibold text-white">
+                Recover &amp; Replace Owner Key
+              </h3>
+              <p className="m-0 text-xs leading-relaxed text-white/65">
+                Swap out a compromised daily key in-place without moving your
+                vault balance.
               </p>
-              <label className="text-xs font-medium text-[#e0e0ce]/82">
-                Replacement ECDSA Owner Address
+              <label className="text-xs font-medium text-white/75">
+                New Owner Wallet Address
                 <input
                   type="text"
                   value={rotationTarget}
                   onChange={(e) => setRotationTarget(e.target.value)}
-                  className="input-ledger mono mt-1 tabular-nums"
+                  className="input-ledger mono mt-1.5 tabular-nums"
                 />
               </label>
-              <CinderLatchButton
+              <button
+                type="button"
                 disabled={
                   !snap ||
                   !sessionBoundToBrowserPqc ||
@@ -1631,23 +1525,77 @@ export default function HybridTreasuryPage() {
                   Boolean(busy)
                 }
                 onClick={() => void handleQuantumRotateOwner()}
-                className="w-full"
+                className="btn-pill-white min-h-10 w-full px-4 py-2 text-xs sm:text-sm"
               >
                 {busy === "rotate"
-                  ? "Verifying ML-DSA-65 Key Rotation On-Chain..."
-                  : "Sign ML-DSA-65 Seal & Replace Owner Key"}
-              </CinderLatchButton>
+                  ? "Replacing Owner Key..."
+                  : "Replace Owner Key In-Place"}
+              </button>
             </div>
+
+            {/* Collapsible Technical Vault Metadata */}
+            {snap && (
+              <div className="border-t border-white/8 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTechVaultIds((v) => !v)}
+                  aria-expanded={showTechVaultIds}
+                  className="flex w-full cursor-pointer items-center justify-between py-1 text-left text-xs font-semibold text-white/50 hover:text-white"
+                >
+                  <span>Technical Vault Addresses &amp; Quantum Nonce</span>
+                  <ChevronDown
+                    size={15}
+                    className={`transition-transform duration-200 ${
+                      showTechVaultIds ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {showTechVaultIds && (
+                  <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-white/8 bg-[#11131d] p-4 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-white/50">Vault Contract</span>
+                      <div className="flex items-center gap-2">
+                        <span className="mono text-white/85">
+                          {shortHex(snap.address, 8, 6)}
+                        </span>
+                        <CopyButton
+                          value={snap.address}
+                          label="Copy"
+                          className="min-h-6 px-2 py-0.5 text-[10px]"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-white/50">Current Owner</span>
+                      <span className="mono text-white/85">
+                        {shortHex(snap.owner, 8, 6)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-white/50">ML-DSA-65 Key Hash</span>
+                      <span className="mono text-white/85">
+                        {shortHex(snap.pqcPublicKeyHash, 8, 6)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-white/50">Quantum Nonce</span>
+                      <span className="mono text-white/85">
+                        #{snap.pqcNonce.toString()}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         </div>
       </div>
 
       <GuidedNextStepBar
-        currentStep="03"
-        nextStep="04"
-        nextTitle="Continue to 04 · Proof & SDK"
+        nextTitle="Open Developers & Proof"
         nextHref="/developers"
-        description={`Next: run the 3-step ML-DSA-65 signature forgery experiment on Chain ${net.chain.id}, verify deployed bytecode, and copy HTTP x402 / MCP integration snippets.`}
+        description={`Next: test quantum signature tampering live against Chain ${net.chain.id}, inspect all deployed contracts, and grab SDK & MCP snippets.`}
       />
     </main>
   );

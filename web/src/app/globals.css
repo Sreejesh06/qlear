@@ -1,32 +1,33 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-display: var(--font-besley), "Besley", Georgia, serif;
+  --font-display: var(--font-bricolage), "Bricolage Grotesque", system-ui, sans-serif;
   --font-sans: var(--font-schibsted), "Schibsted Grotesk", system-ui, sans-serif;
-  --font-mono: var(--font-azeret), "Azeret Mono", monospace;
+  --font-mono: var(--font-azeret), "Azeret Mono", ui-monospace, monospace;
 }
 
 :root {
-  --bg-canvas: #474747;
-  --bg-obsidian: #000000;
-  --surface-chassis: #141414;
-  --surface-track: #1f1f1f;
-  --parchment: #e0e0ce;
-  --parchment-inset: #d5d5c1;
-  --gold: #f2af29;
-  --crimson: #ad343e;
+  --bg-canvas: #06050a;
+  --surface-card: #0f0c1a;
+  --surface-elevated: #11131d;
+  --surface-subtle: rgba(255, 255, 255, 0.04);
 
-  --border-obsidian: rgba(224, 224, 206, 0.16);
-  --border-obsidian-strong: rgba(224, 224, 206, 0.26);
-  --border-parchment: rgba(0, 0, 0, 0.2);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(255, 255, 255, 0.16);
 
-  --ink-primary: #e0e0ce;
-  --ink-secondary: rgba(224, 224, 206, 0.76);
-  --ink-muted: rgba(224, 224, 206, 0.54);
+  --ink-primary: #ffffff;
+  --ink-secondary: rgba(255, 255, 255, 0.72);
+  --ink-muted: rgba(255, 255, 255, 0.46);
 
-  --font-display: var(--font-besley), "Besley", Georgia, serif;
+  --accent-indigo: #5c6cf6;
+  --accent-violet: #a371f4;
+  --status-emerald: #34d399;
+  --status-rose: #fb7185;
+  --status-amber: #fbbf24;
+
+  --font-display: var(--font-bricolage), "Bricolage Grotesque", system-ui, sans-serif;
   --font-sans: var(--font-schibsted), "Schibsted Grotesk", system-ui, sans-serif;
-  --font-mono: var(--font-azeret), "Azeret Mono", monospace;
+  --font-mono: var(--font-azeret), "Azeret Mono", ui-monospace, monospace;
 
   color-scheme: dark;
 }
@@ -37,6 +38,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   margin: 0;
@@ -45,14 +50,25 @@ body {
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.58;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
+body {
+  background-image:
+    radial-gradient(
+      ellipse 86% 460px at 50% -60px,
+      rgba(92, 108, 246, 0.22) 0%,
+      rgba(163, 113, 244, 0.13) 42%,
+      rgba(6, 5, 10, 0) 76%
+    );
+  background-repeat: no-repeat;
+}
+
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
@@ -75,67 +91,131 @@ code {
 
 .kpi-value {
   font-family: var(--font-mono);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid #a371f4;
   outline-offset: 2px;
 }
 
-/* Obsidian Hardware Consoles & Tracks */
+/* Elevated Glass Cards & Panels */
+.glass-card,
 .ledger-card,
 .console-chassis {
-  background: var(--surface-chassis);
+  background: linear-gradient(180deg, rgba(17, 19, 29, 0.92) 0%, rgba(15, 12, 26, 0.96) 100%);
   color: var(--ink-primary);
-  border: 1px solid var(--border-obsidian);
-  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 24px;
   min-width: 0;
+  transition: border-color 180ms ease;
 }
 
+.glass-card-interactive:hover {
+  border-color: var(--border-hover);
+}
+
+.glass-subcard,
 .ledger-panel,
 .console-track {
-  background: var(--surface-track);
+  background: #11131d;
   color: var(--ink-primary);
-  border: 1px solid rgba(224, 224, 206, 0.14);
-  border-radius: 9px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
   min-width: 0;
 }
 
-/* Archival Bone Parchment Clearing Instruments */
-.parchment-card {
-  background: var(--parchment);
-  color: #000000;
-  border: 1px solid var(--border-parchment);
-  border-radius: 12px;
-  min-width: 0;
+/* Pill Buttons */
+.btn-pill-white {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #06050a;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 160ms ease, opacity 160ms ease;
 }
 
-.wire-terminal {
-  background: var(--bg-obsidian);
-  color: var(--ink-primary);
-  border: 1px solid var(--border-obsidian);
-  border-radius: 9px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.6;
-  overflow-x: auto;
+.btn-pill-white:hover {
+  background: rgba(255, 255, 255, 0.9);
 }
 
-/* Semantic Status Pills — Opaque 5-Color Tokens for WCAG AA/AAA Across All Surfaces */
+.btn-pill-white:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-pill-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+}
+
+.btn-pill-glass:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.btn-pill-glass:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-pill-accent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(169deg, #5c6cf6 0%, #a371f4 100%);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 28px rgba(92, 108, 246, 0.28);
+  cursor: pointer;
+  text-decoration: none;
+  transition: filter 160ms ease, opacity 160ms ease;
+}
+
+.btn-pill-accent:hover {
+  filter: brightness(1.07);
+}
+
+.btn-pill-accent:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Semantic Status Pills */
 .status-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
+  padding: 4px 11px;
   border-radius: 9999px;
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1.4;
+  line-height: 1.35;
   border: 1px solid transparent;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -148,104 +228,82 @@ code {
   flex-shrink: 0;
 }
 
-.pill-vault {
-  background: #e0e0ce;
-  color: #000000;
-  border-color: rgba(0, 0, 0, 0.28);
+.pill-emerald {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.28);
 }
-.pill-vault .status-pill-dot {
-  background: #000000;
-}
-
-.pill-settled {
-  background: #f2af29;
-  color: #000000;
-  border-color: rgba(0, 0, 0, 0.35);
-}
-.pill-settled .status-pill-dot {
-  background: #000000;
+.pill-emerald .status-pill-dot {
+  background: #34d399;
 }
 
-.pill-chargeback,
-.pill-lockout {
-  background: #ad343e;
-  color: #e0e0ce;
-  border-color: rgba(224, 224, 206, 0.34);
+.pill-amber {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.28);
 }
-.pill-chargeback .status-pill-dot,
-.pill-lockout .status-pill-dot {
-  background: #e0e0ce;
+.pill-amber .status-pill-dot {
+  background: #fbbf24;
 }
 
-.pill-quantum {
-  background: #000000;
-  color: #f2af29;
-  border-color: #f2af29;
+.pill-rose {
+  background: rgba(251, 113, 133, 0.12);
+  color: #fb7185;
+  border-color: rgba(251, 113, 133, 0.28);
 }
-.pill-quantum .status-pill-dot {
-  background: #f2af29;
+.pill-rose .status-pill-dot {
+  background: #fb7185;
+}
+
+.pill-violet {
+  background: rgba(163, 113, 244, 0.14);
+  color: #d8b4fe;
+  border-color: rgba(163, 113, 244, 0.3);
+}
+.pill-violet .status-pill-dot {
+  background: #a371f4;
 }
 
 .pill-neutral {
-  background: #141414;
-  color: #e0e0ce;
-  border-color: rgba(224, 224, 206, 0.26);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 .pill-neutral .status-pill-dot {
-  background: #e0e0ce;
+  background: rgba(255, 255, 255, 0.56);
 }
 
-/* Inputs — Border-only focus (zero rings) */
+/* Inputs */
 .input-ledger {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border-obsidian-strong);
-  background: #000000;
-  color: #e0e0ce;
-  font-size: 13.5px;
+  min-height: 42px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(6, 5, 10, 0.72);
+  color: #ffffff;
+  font-size: 14px;
   outline: none;
   box-shadow: none;
-  transition: border-color 150ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .input-ledger::placeholder {
-  color: rgba(224, 224, 206, 0.42);
+  color: rgba(255, 255, 255, 0.36);
 }
 
 .input-ledger:focus {
-  border-color: #f2af29;
+  border-color: #a371f4;
+  background: #06050a;
   outline: none;
-  box-shadow: none;
 }
 
-.input-parchment {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(0, 0, 0, 0.28);
-  background: #d5d5c1;
-  color: #000000;
-  font-size: 13.5px;
-  outline: none;
-  box-shadow: none;
-  transition: border-color 150ms ease;
-}
-
-.input-parchment::placeholder {
-  color: #474747;
-}
-
-.input-parchment:focus {
-  border-color: #000000;
-  outline: none;
-  box-shadow: none;
-}
-
-/* Tiered Reduced Motion (WCAG 2.3.3 / C39) */
+/* Tiered Reduced Motion (WCAG 2.3.3) */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
   *,
   *::before,
   *::after {
@@ -253,15 +311,5 @@ code {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  .input-ledger,
-  .input-parchment,
-  .tier3-fade {
-    transition: opacity 140ms ease, background-color 140ms ease, border-color 140ms ease !important;
-  }
-
-  .motion-pulse {
-    animation: none !important;
   }
 }
