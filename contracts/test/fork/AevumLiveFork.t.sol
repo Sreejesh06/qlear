@@ -54,6 +54,9 @@ contract AevumLiveForkTest is Test {
     bytes32 internal constant SCHEMA_HASH = keccak256("{\"pair\":\"QDAY/USD8\",\"mid\":number}");
 
     function setUp() public {
+        if (LIVE_MLDSA65_VERIFIER.code.length == 0) {
+            vm.skip(true);
+        }
         ownerKey = MLDSA65ForkVectors.FORK_DEPLOYER_PK;
         owner = vm.addr(ownerKey);
         brakeKey = makeAddr("forkGuardianBrake");

@@ -98,7 +98,7 @@ make deploy-fork && make deal TO=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
 make dev                                   # 4. (Terminal 2) Launch Qlear Console on http://localhost:3000
 ```
 
-Open `http://localhost:3000` and click **Run All 3 Acts Live** on `/` (uses an in-browser ephemeral session key and a browser-generated `1,952-byte` NIST FIPS 204 `ML-DSA-65` keypair with no wallet extension required), or click **Connect Wallet** top-right (`EIP-6963` MetaMask / Rabby on Chain `44005` or Local Fork `440050`).
+Open `http://localhost:3000` and click **Run Live 3-Step Demo** on `/` (uses an in-browser ephemeral session key and a browser-generated `1,952-byte` NIST FIPS 204 `ML-DSA-65` keypair with no wallet extension required), or click **Connect Wallet** top-right (`EIP-6963` MetaMask / Rabby on Chain `44005` or Local Fork `440050`).
 
 ---
 
