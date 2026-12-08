@@ -9,6 +9,7 @@
 <br>
 
 [![CI](https://github.com/Sreejesh06/qlear/actions/workflows/ci.yml/badge.svg)](https://github.com/Sreejesh06/qlear/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-qlear--one.vercel.app-6EE763.svg)](https://qlear-one.vercel.app)
 [![Chain 44005](https://img.shields.io/badge/Chain_44005-7%2F7_Verified-5C6CF6.svg)](#live-contracts-chain-44005)
 [![License: MIT](https://img.shields.io/badge/license-MIT-18181B.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-4B4A52.svg)](package.json)
@@ -32,6 +33,7 @@
 
 Qlear locks each `tUSD8` order inside a deterministic `ERC-6551` Token-Bound SLA Note Vault, releases or refunds principal automatically through the `ERC-8004` Validation Registry, supports 1-transaction supplier receivable factoring, and protects treasury root actions behind scoped agent mandates plus a **NIST FIPS 204 `ML-DSA-65`** lattice seal.
 
+- **Live Web App:** **[https://qlear-one.vercel.app](https://qlear-one.vercel.app)** (`1-Click Live Demo`, adversarial prompt playground, invoice cashout, and live `ML-DSA-65` verifier on Chain `44005`)
 - **Judge Rubric & Evidence Map:** [`JUDGING.md`](JUDGING.md) (1-to-1 guide across all 7 criteria with file, test, and verification links)
 - **Protocol Architecture & State Machines:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Threat Model & 14 Attack Scenarios:** [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
