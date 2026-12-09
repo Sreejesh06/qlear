@@ -1,0 +1,52 @@
+# Qlear
+
+> Programmable ERC-6551 SLA clearing notes, ERC-8004 validation chargebacks, 1-tx receivable factoring, and NIST FIPS 204 ML-DSA-65 hybrid post-quantum treasuries for tUSD8 on QDay Aevum Testnet (Chain ID 44005).
+
+- Live Web Console: https://qlear-one.vercel.app
+- GitHub Repository: https://github.com/Sreejesh06/qlear
+- Chain ID: 44005 (QDay Aevum Testnet, Shanghai EVM)
+- Public RPC: https://rpc-test.qday.info
+- Bundler: https://bundler.qday.info
+- Explorer: https://explorer-test.qday.info
+
+## Deployed Chain 44005 Contracts (`deployBlock: 5168304`)
+
+- `QlearHybridTreasury`: `0x8a01bb316BBd412E83341F97177A2b4d80708e61`
+- `QlearSLANote`: `0x697a58B63C09C671A243cbc49bBb752A495eD4d7`
+- `QlearERC8004Registry`: `0x59fE6a4bCFA7fBCa1F79af0dFd71df470BBa2484`
+- `QlearERC6551Registry`: `0x955c73f386DBB2816855F2fe96042329FCCbbce4`
+- `QlearNoteAccount` (Implementation): `0x6FC02Ff417181B62ecA6dc14eeBd3d7F5480863d`
+- `EthActMLDSA65Adapter`: `0xfdc9B7A3b3D0B24DcfFbbfDdd9c8144Cd946369f`
+- `QlearTreasuryFactory`: `0x09852710873F0Af09dc18323bdb6C6F183230f52`
+- Official `tUSD8` (`6 decimals`): `0x456569838f1d43009A91ebA4263147Afd7233483`
+- Live `ML-DSA-65` Verifier (`eth-act/ml-dsa-fv` v3): `0x3066c6fff86d50FcEC743A6CD9f363e710919919`
+
+## Documentation
+
+- [README](README.md): Protocol overview, 60-second verification, live addresses, SDK/MCP APIs, and known limits
+- [Keyless Verification](VERIFY.md): Read-only `pnpm verify:onchain` and `cast call` proof commands
+- [Judging Guide](JUDGING.md): Criteria breakdown mapped to source files, tests, and limitations
+- [Architecture](docs/ARCHITECTURE.md): Two-plane topology, state machines, wire formats, and formal invariants
+- [Threat Model](docs/THREAT_MODEL.md): Key capability matrix, 14 attack scenarios, and prompt-injection quarantine
+- [Verification Evidence](docs/EVIDENCE.md): 27 live Chain 44005 transactions, bundler UserOperation, and test inventory
+- [Security Policy](SECURITY.md): Scope and vulnerability disclosure process
+- [Third-Party Notices](NOTICE.md): MIT license and dependency attributions
+
+## Key Source Files
+
+- [QlearHybridTreasury.sol](contracts/src/QlearHybridTreasury.sol): Scoped mandates, 3-strike lockout, 29,953-gas brake, ML-DSA-65 governance
+- [QlearSLANote.sol](contracts/src/QlearSLANote.sol): ERC-721 SLA clearing notes, ERC-6551 vault minting, factoring, settlement, and chargebacks
+- [QlearNoteAccount.sol](contracts/src/QlearNoteAccount.sol): ERC-6551 token-bound escrow vault and append-only audit log
+- [QlearERC8004Registry.sol](contracts/src/QlearERC8004Registry.sol): Confirmation of Payee, weighted reputation, and validation hooks
+- [EthActMLDSA65Adapter.sol](contracts/src/pqc/EthActMLDSA65Adapter.sol): IPQCVerifier adapter for live FIPS 204 ML-DSA-65 verification
+- [deployments/addresses.json](deployments/addresses.json): Canonical Chain 44005 and local fork 440050 addresses
+- [packages/qlear-sdk](packages/qlear-sdk/src/index.ts): TypeScript SDK for tUSD8 EIP-3009, ML-DSA-65, x402 SLA scoring, Kernel v3.1, and zkevm finality
+- [packages/qlear-mcp](packages/qlear-mcp/src/tools.ts): 6-tool stdio MCP server with prompt-injection quarantine
+- [web](web/src/app/page.tsx): Next.js App Router console (`/`, `/notes`, `/treasury`, `/developers`)
+
+## Verification Scripts
+
+- [scripts/verify-onchain.mjs](scripts/verify-onchain.mjs): Keyless read-only Chain 44005 state check (`pnpm verify:onchain`)
+- [scripts/verify-live.sh](scripts/verify-live.sh): Live RPC/bundler/ML-DSA-65 probe, Shanghai bytecode gate, Foundry tests, and Vitest suites
+- [scripts/demo-fork.sh](scripts/demo-fork.sh): Isolated Anvil Shanghai fork (`440050`) 17-step E2E reproduction
+- [tools/check-shanghai.mjs](tools/check-shanghai.mjs): Bytecode scanner rejecting Cancun opcodes in `contracts/out`
