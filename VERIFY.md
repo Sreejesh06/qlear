@@ -17,7 +17,14 @@ pnpm verify:onchain
 4. `QlearHybridTreasury` `tUSD8` balance, `owner`, `brakeKey`, `frozen`, `pqcPublicKeyHash`, `pqcNonce`, `pqcVerifier`, and cumulative flow counters.
 5. `EthActMLDSA65Adapter.rawVerifier()` binding to `0x3066c6fff86d50FcEC743A6CD9f363e710919919` (`23,422` bytes) and `verify()` rejection on empty proofs.
 
-For the full verification run (live `EthActMLDSA65Verifier` 0-gas `eth_call` round-trip, `bundler.qday.info` probe, Shanghai bytecode scan, Foundry suite, and Vitest suite), run `bash scripts/verify-live.sh`.
+For the full 32-vector keyless adversarial and SLA security benchmark (`12` prompt-injection/header vectors, `8` SLA delivery failures, `6` live Chain `44005` policy/CoP/`ERC-6551` vault-lock `eth_call` checks, and `6` live `ML-DSA-65` tamper/key-theft `eth_call` checks; `--json` supported):
+
+```bash
+pnpm --filter @qlear/sdk build && pnpm --filter @qlear/mcp build
+pnpm benchmark
+```
+
+For the full verification run (live `EthActMLDSA65Verifier` 0-gas `eth_call` round-trip, `bundler.qday.info` probe, Shanghai bytecode scan, `45` keyless Foundry tests + `9` fork tests + `56` Vitest tests = `110` total), run `bash scripts/verify-live.sh`.
 
 ---
 

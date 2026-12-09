@@ -91,6 +91,31 @@ function createMockMcpServer(fetchOverride?: typeof globalThis.fetch) {
           };
         case "ownerOf":
           return VENDOR;
+        case "clearingFeeBps":
+          return 25;
+        case "getAgent":
+          return [
+            {
+              agentId: 1n,
+              wallet: VENDOR,
+              operator: VENDOR,
+              handle: "alpha-data.qday",
+              metadataURI: "https://qlear.qday.info/vendors/alpha-data.json",
+              verified: true,
+              active: true,
+              registeredAt: 1_765_000_000n,
+            },
+            {
+              score: 96,
+              completedSLAs: 6,
+              breachedSLAs: 0,
+              feedbackCount: 1,
+              cumulativeScorePoints: 100n,
+              settledVolumeUSD8: 450_000n,
+            },
+          ] as const;
+        case "factorAuthorizationNonce":
+          return ORDER_REF;
         case "getNoteHistory":
           return [
             {
@@ -158,7 +183,7 @@ function createMockMcpServer(fetchOverride?: typeof globalThis.fetch) {
 }
 
 describe("@qlear/mcp JSON-RPC 2.0 stdio MCP server and tool quarantine", () => {
-  it("negotiates MCP initialize, ignores notifications, and lists all 6 required tools", async () => {
+  it("negotiates MCP initialize, ignores notifications, and lists all 7 required tools", async () => {
     const server = createMockMcpServer();
 
     const initRes = (await server.handleMessage({
@@ -190,8 +215,9 @@ describe("@qlear/mcp JSON-RPC 2.0 stdio MCP server and tool quarantine", () => {
       "qlear_inspect_sla_note",
       "qlear_resolve_or_chargeback",
       "qlear_check_finality",
+      "qlear_quote_factor_note",
     ]);
-    expect(QLEAR_MCP_TOOL_SCHEMAS.length).toBe(6);
+    expect(QLEAR_MCP_TOOL_SCHEMAS.length).toBe(7);
   });
 
   it("executes qlear_verify_payee and qlear_get_mandate_status with formatted 6-decimal tUSD8", async () => {
@@ -342,6 +368,23 @@ describe("@qlear/mcp JSON-RPC 2.0 stdio MCP server and tool quarantine", () => {
       (finalityRes.result as { content: Array<{ text: string }> }).content[0]!.text,
     ) as { stage: string };
     expect(finalityJson.stage).toBe("abelian_zk_verified");
+
+    const factorQuoteRes = (await server.handleMessage({
+      jsonrpc: "2.0",
+      id: 11,
+      method: "tools/call",
+      params: {
+        name: "qlear_quote_factor_note",
+        arguments: { noteId: 1 },
+      },
+    })) as JsonRpcSuccessResponse;
+    const factorQuoteJson = JSON.parse(
+      (factorQuoteRes.result as { content: Array<{ text: string }> }).content[0]!.text,
+    ) as { eligible: boolean; status: string; clearingFeeBps: number; riskTier: string };
+    expect(factorQuoteJson.status).toBe("Settled");
+    expect(factorQuoteJson.eligible).toBe(false);
+    expect(factorQuoteJson.clearingFeeBps).toBe(25);
+    expect(factorQuoteJson.riskTier).toBe("TIER_A_PRIME");
   });
 
   it("streams newline-delimited JSON-RPC 2.0 frames over stdio PassThrough pipes", async () => {

@@ -103,7 +103,7 @@ function buildMockHarness(customFetch?: typeof globalThis.fetch) {
             minValidationScore: 85,
             finalScore: 0,
             createdAt: 1_765_000_000n,
-            deadline: 1_765_003_600n,
+            deadline: BigInt(Math.floor(Date.now() / 1000) + 86_400 * 14),
             resolvedAt: 0n,
             schemaHash: computeSchemaHash(["symbol", "midPrice"]),
             requestHash: REQUEST_HASH,
@@ -115,6 +115,31 @@ function buildMockHarness(customFetch?: typeof globalThis.fetch) {
           };
         case "ownerOf":
           return VENDOR_WALLET;
+        case "clearingFeeBps":
+          return 25;
+        case "getAgent":
+          return [
+            {
+              agentId: 1n,
+              wallet: VENDOR_WALLET,
+              operator: VENDOR_WALLET,
+              handle: "alpha-data.qday",
+              metadataURI: "https://qlear.qday.info/vendors/alpha-data.json",
+              verified: true,
+              active: true,
+              registeredAt: 1_765_000_000n,
+            },
+            {
+              score: 96,
+              completedSLAs: 6,
+              breachedSLAs: 0,
+              feedbackCount: 1,
+              cumulativeScorePoints: 100n,
+              settledVolumeUSD8: 450_000n,
+            },
+          ];
+        case "factorAuthorizationNonce":
+          return ORDER_REF;
         case "getNoteHistory":
           return [
             {
@@ -172,8 +197,8 @@ function buildMockHarness(customFetch?: typeof globalThis.fetch) {
   return { server, agentWalletClient, validatorWalletClient };
 }
 
-describe("@qlear/mcp JSON-RPC 2.0 Stdio Server & 6 Typed Tools", () => {
-  it("negotiates MCP initialize, ignores notifications, handles ping, and lists all 6 typed tools", async () => {
+describe("@qlear/mcp JSON-RPC 2.0 Stdio Server & 7 Typed Tools", () => {
+  it("negotiates MCP initialize, ignores notifications, handles ping, and lists all 7 typed tools", async () => {
     const { server } = buildMockHarness();
 
     const initRes = (await server.handleMessage({
@@ -211,6 +236,7 @@ describe("@qlear/mcp JSON-RPC 2.0 Stdio Server & 6 Typed Tools", () => {
       "qlear_inspect_sla_note",
       "qlear_resolve_or_chargeback",
       "qlear_check_finality",
+      "qlear_quote_factor_note",
     ]);
 
     const unknownMethod = (await server.handleMessage({
@@ -297,6 +323,13 @@ describe("@qlear/mcp JSON-RPC 2.0 Stdio Server & 6 Typed Tools", () => {
       txHash: "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     });
     expect(finality.stage).toBe("abelian_zk_verified");
+
+    const factorQuote = await callParsed("qlear_quote_factor_note", { noteId: 1 });
+    expect(factorQuote.eligible).toBe(true);
+    expect(factorQuote.faceValueFormatted).toBe("0.05");
+    expect(Number(factorQuote.discountBps)).toBeGreaterThan(25);
+    expect(factorQuote.riskTier).toBe("TIER_A_PRIME");
+    expect(factorQuote.factorAuthNonce).toBe(ORDER_REF);
   });
 
   it("quarantines prompt-injected 402 quotes and poisoned 200 delivery payloads in qlear_pay_x402_sla", async () => {

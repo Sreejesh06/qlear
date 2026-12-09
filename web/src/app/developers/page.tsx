@@ -456,6 +456,42 @@ curl -i "${originSample}/api/x402/market-intel?chainId=${net.chain.id}" \\
 curl -s "${originSample}/api/x402/faulty-inference?chainId=${net.chain.id}" | jq .
 curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`;
 
+  const sellerSdkSnippet = `import {
+  buildX402SlaHeaders,
+  buildX402SlaQuote,
+  quoteReceivableFactorTerms,
+  verifyX402SlaNoteOnChain,
+} from "@qlear/sdk";
+
+// 1. Return HTTP 402 SLA quote + X-Payment-* headers (Next.js / Hono / Express / Workers)
+const quoteBody = buildX402SlaQuote({
+  amount: "0.05",
+  payeeHandle: "alpha-data.qday",
+  vendorWallet: "0x05FEBF08ed08B393390dbd827Ba902b0602d35c9",
+  requiredKeys: ["venue", "pair", "midPriceUsd"],
+});
+const headers = buildX402SlaHeaders(quoteBody);
+
+// 2. Gate delivery on Funded ERC-6551 escrow + ERC-8004 payee match
+const check = await verifyX402SlaNoteOnChain({
+  headers: req.headers,
+  expectedPayeeHandle: "alpha-data.qday",
+  minAmountRaw: 50_000n,
+});
+
+// 3. Quote actuarial receivable factoring terms from live ERC-8004 reputation
+const factorTerms = await quoteReceivableFactorTerms({ noteId: 4n });`;
+
+  const mcpToolsList = [
+    "qlear_verify_payee",
+    "qlear_get_mandate_status",
+    "qlear_pay_x402_sla",
+    "qlear_inspect_sla_note",
+    "qlear_resolve_or_chargeback",
+    "qlear_check_finality",
+    "qlear_quote_factor_note",
+  ] as const;
+
   const mcpSnippet = JSON.stringify(
     {
       mcpServers: {
@@ -942,7 +978,7 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
         {activeTabIdx === 1 && (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <TerminalLogCard
-              title="HTTP x402 Escrow Handshake — curl"
+              title="HTTP x402 Escrow Handshake (curl)"
               status={`Live HTTP 402 quotes and on-chain escrow verification on ${networkDisplayLabel}`}
               headerRight={
                 <CopyButton value={curlSnippet} label="Copy curl" />
@@ -954,16 +990,40 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
             </TerminalLogCard>
 
             <TerminalLogCard
-              title="@qlear/mcp — Claude & Cursor Config"
-              status="6 tools for automatic escrow checkout, payee checks, instant refunds, and finality tracking"
+              title="@qlear/mcp: 7 Tools (Claude & Cursor Config)"
+              status="7 tools for payee verification, mandate checks, x402 checkout, note inspection, chargebacks, finality, and factor quoting"
               headerRight={
                 <CopyButton value={mcpSnippet} label="Copy JSON" />
               }
             >
+              <div className="mb-3 flex flex-wrap gap-1.5">
+                {mcpToolsList.map((toolName) => (
+                  <span
+                    key={toolName}
+                    className="mono rounded-full border border-white/12 bg-white/5 px-2.5 py-0.5 text-[11px] text-[#d8b4fe]"
+                  >
+                    {toolName}
+                  </span>
+                ))}
+              </div>
               <pre className="m-0 text-xs leading-relaxed break-all whitespace-pre-wrap text-white/85">
                 {mcpSnippet}
               </pre>
             </TerminalLogCard>
+
+            <div className="lg:col-span-2">
+              <TerminalLogCard
+                title="Two-Sided Seller x402 Paywall & Factor Quoter (@qlear/sdk)"
+                status="Framework-agnostic x402-sla/1.0 HTTP 402 quotes, Funded ERC-6551 note gating, and ERC-8004 receivable factor pricing"
+                headerRight={
+                  <CopyButton value={sellerSdkSnippet} label="Copy TS" />
+                }
+              >
+                <pre className="m-0 text-xs leading-relaxed break-all whitespace-pre-wrap text-white/85">
+                  {sellerSdkSnippet}
+                </pre>
+              </TerminalLogCard>
+            </div>
           </div>
         )}
 

@@ -22,7 +22,8 @@
     "test": "pnpm --filter @qlear/sdk test && pnpm --filter @qlear/mcp test",
     "typecheck": "pnpm -r typecheck",
     "check:shanghai": "node tools/check-shanghai.mjs contracts/out",
-    "verify:onchain": "node scripts/verify-onchain.mjs"
+    "verify:onchain": "node scripts/verify-onchain.mjs",
+    "benchmark": "node scripts/benchmark-security.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

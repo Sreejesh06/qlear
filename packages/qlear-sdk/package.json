@@ -41,6 +41,11 @@
       "import": "./dist/x402.js",
       "default": "./dist/x402.js"
     },
+    "./x402Seller": {
+      "types": "./dist/x402Seller.d.ts",
+      "import": "./dist/x402Seller.js",
+      "default": "./dist/x402Seller.js"
+    },
     "./slaVerifier": {
       "types": "./dist/slaVerifier.d.ts",
       "import": "./dist/slaVerifier.js",

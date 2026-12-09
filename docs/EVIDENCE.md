@@ -12,9 +12,12 @@ Every live Chain `44005` deployment, bytecode check, conservation invariant, and
 # 1. Keyless read-only state verification across all 7 contracts on Chain 44005:
 pnpm verify:onchain
 
-# 2. Verify live Chain 44005 RPC, all 7 deployed Qlear contracts + totalNotes >= 4,
+# 2. Keyless 32-vector adversarial & SLA security benchmark against live Chain 44005:
+pnpm benchmark
+
+# 3. Verify live Chain 44005 RPC, all 7 deployed Qlear contracts + totalNotes >= 4,
 #    bundler.qday.info, Abelian zkevm_* finality batches, 0-gas on-chain ML-DSA-65
-#    round-trip, Shanghai opcode gate (0 Cancun opcodes), 95 keyless tests, and 9 fork tests:
+#    round-trip, Shanghai opcode gate (0 Cancun opcodes), 101 keyless tests, and 9 fork tests:
 bash scripts/verify-live.sh
 
 # 3. Spin up an isolated Anvil Shanghai fork of Aevum (--hardfork shanghai --chain-id 440050),
@@ -121,12 +124,13 @@ Running `bash scripts/demo-fork.sh` reproduces the full 3-Act + Receivable Facto
 
 ---
 
-## 5. Automated Test Suite & Invariant Summary (`95` Keyless / `104` With Fork RPC)
+## 5. Automated Test Suite, Benchmark & Invariant Summary (`101` Keyless / `110` With Fork RPC)
 
 | Suite | Location | What It Verifies | Command |
 | :--- | :--- | :--- | :--- |
+| **32-Vector Security Benchmark (`32/32`)** | `scripts/benchmark-security.mjs` | Runs `12` prompt-injection/header vectors, `8` SLA failure recourse vectors (`0.000000 tUSD8` lost vs `0.640000 tUSD8` on raw `x402`), `6` live Chain `44005` policy/CoP/`ERC-6551` vault-lock `eth_call` probes (`AgentLockedOut`, `MandateInactive`, `EscrowLockedAssetProtected`), and `6` live `ML-DSA-65` tamper/key-theft `eth_call` checks (`MissingMLDSA65QuantumSeal`) with zero private keys. | `pnpm benchmark` |
 | **Shanghai Bytecode Gate** | `tools/check-shanghai.mjs` | Scans all `18` compiled creation & deployed bytecode artifacts for Cancun opcodes (`MCOPY`, `TLOAD`, `TSTORE`, `BLOBHASH`, `BLOBBASEFEE`). | `make build` |
 | **Foundry Unit, Negative-Control & Fuzz Suite (`44` tests)** | `contracts/test/QlearSLANoteAnd8004.t.sol` (`20`), `contracts/test/QlearHybridTreasury.t.sol` (`24`) | `41` unit/negative-control tests + `3` property-based fuzz suites (`3 x 1,024 = 3,072` fuzz runs) covering EIP-3009 order-bound nonces, ERC-1271 funding/orders, 3-strike persistence, `29,953`-gas brake, `MissingMLDSA65QuantumSeal` across root mutations, in-place key rotation, `25 bps` fee splits, timeout chargebacks, and receivable factoring. | `cd contracts && forge test --no-match-path "test/fork/*"` |
 | **Foundry Stateful Invariants (`1` suite / 4 laws)** | `contracts/test/invariants/QlearInvariant.t.sol` | `64` runs / `1,600` randomized multi-actor calls (`0` reverts) verifying `totalFunded == totalSettled + totalRefunded + totalLocked`, exact `ERC-6551` vault solvency, treasury accounting conservation, and monotonic 3-strike lockout safety. (`20 + 24 + 1 = 45` keyless Foundry tests total.) | `cd contracts && forge test --no-match-path "test/fork/*"` |
-| **Live Aevum Chain `44005` Fork Suite (`9` tests)** | `contracts/test/fork/AevumLiveFork.t.sol` | `9` live fork tests against `https://rpc-test.qday.info` (`--evm-version shanghai`, bringing total Foundry + Vitest checks to `104`) exercising real `tUSD8` EIP-3009 deposits/factoring/chargebacks and authentic 3,309-byte FIPS 204 `ML-DSA-65` verification + 1-bit tamper rejection on `0x3066c6fff86d50FcEC743A6CD9f363e710919919`. Skipped automatically when run without `--fork-url`. | `make test-fork` |
-| **`@qlear/sdk` & `@qlear/mcp` Vitest Suites (`50` tests)** | `packages/qlear-sdk/` (`40` across 6 suites), `packages/qlear-mcp/` (`10` across 2 suites) | `tUSD8` 6-decimal math, `qday-pqc-sdk/v2/` BIP-39 -> SHAKE256 `ML-DSA-65` byte-exact vector parity, `x402` quote parsing & prompt-injection quarantine, `evaluateSLADelivery` scoring, `bundler.qday.info` Kernel v3.1 `UserOperation` packing & `rundler_maxPriorityFeePerGas`, Blockscout + 1,000-block log backfill, Abelian `zkevm_*` finality classification, live Chain `44005` RPC/bundler probes, and all 6 stdio MCP tools. (`45` keyless Foundry + `50` Vitest = `95` keyless tests.) | `pnpm test` |
+| **Live Aevum Chain `44005` Fork Suite (`9` tests)** | `contracts/test/fork/AevumLiveFork.t.sol` | `9` live fork tests against `https://rpc-test.qday.info` (`--evm-version shanghai`, bringing total Foundry + Vitest checks to `110`) exercising real `tUSD8` EIP-3009 deposits/factoring/chargebacks and authentic 3,309-byte FIPS 204 `ML-DSA-65` verification + 1-bit tamper rejection on `0x3066c6fff86d50FcEC743A6CD9f363e710919919`. Skipped automatically when run without `--fork-url`. | `make test-fork` |
+| **`@qlear/sdk` & `@qlear/mcp` Vitest Suites (`56` tests)** | `packages/qlear-sdk/` (`46` across 7 suites), `packages/qlear-mcp/` (`10` across 2 suites) | `tUSD8` 6-decimal math, `qday-pqc-sdk/v2/` BIP-39 -> SHAKE256 `ML-DSA-65` byte-exact vector parity, `x402` quote parsing & prompt-injection quarantine, two-sided `x402Seller.ts` quote/headers, `ERC-6551` seller verification, actuarial `quoteReceivableFactorTerms` (including live Note `#4`), `evaluateSLADelivery` scoring, `bundler.qday.info` Kernel v3.1 `UserOperation` packing & `rundler_maxPriorityFeePerGas`, Blockscout + 1,000-block log backfill, Abelian `zkevm_*` finality classification, live Chain `44005` RPC/bundler probes, and all 7 stdio MCP tools. (`45` keyless Foundry + `56` Vitest = `101` keyless tests.) | `pnpm test` |

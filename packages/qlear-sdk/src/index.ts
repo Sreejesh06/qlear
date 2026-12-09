@@ -4,6 +4,7 @@ export * from "./tusd8.js";
 export * from "./pqc.js";
 export * from "./slaVerifier.js";
 export * from "./x402.js";
+export * from "./x402Seller.js";
 export * from "./smartAccount.js";
 export * from "./logsAndFinality.js";
 export * from "./abis.js";

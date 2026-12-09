@@ -15,6 +15,7 @@ import {
   parseX402Quote,
   QlearHybridTreasuryAbi,
   QlearSLANoteAbi,
+  quoteReceivableFactorTerms,
   submitOpenSLAOrder,
   submitValidationResponseOnChain,
   TUSD8_ADDRESS,
@@ -31,7 +32,8 @@ export interface McpToolSchema {
     | "qlear_pay_x402_sla"
     | "qlear_inspect_sla_note"
     | "qlear_resolve_or_chargeback"
-    | "qlear_check_finality";
+    | "qlear_check_finality"
+    | "qlear_quote_factor_note";
   description: string;
   inputSchema: {
     type: "object";
@@ -209,6 +211,38 @@ export const QLEAR_MCP_TOOL_SCHEMAS: readonly McpToolSchema[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "qlear_quote_factor_note",
+    description:
+      "Quote deterministic actuarial receivable factoring terms for a funded ERC-6551 SLA Clearing Note using on-chain Note state, locked tUSD8 collateral, supplier ERC-8004 reputation score, time to deadline, clearingFeeBps, and factorAuthorizationNonce.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        noteId: {
+          type: ["number", "string"],
+          description: "1-indexed ERC-721 SLA Note token ID.",
+        },
+        targetAnnualizedAprBps: {
+          type: "number",
+          description: "Optional annualized discount APR in basis points (defaults to 1200 bps = 12% APR).",
+        },
+        slaNote: {
+          type: "string",
+          description: "Optional QlearSLANote contract address override.",
+        },
+        registry8004: {
+          type: "string",
+          description: "Optional QlearERC8004Registry contract address override.",
+        },
+        tusd8: {
+          type: "string",
+          description: "Optional tUSD8 ERC-20 token address override.",
+        },
+      },
+      required: ["noteId"],
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
 export interface QlearMcpConfig {
@@ -374,6 +408,8 @@ export class QlearMcpToolkit {
         return this.resolveOrChargeback(rawArgs);
       case "qlear_check_finality":
         return this.checkFinality(rawArgs);
+      case "qlear_quote_factor_note":
+        return this.quoteFactorNote(rawArgs);
       default:
         throw new Error(`Unknown Qlear MCP tool: "${name}".`);
     }
@@ -733,5 +769,33 @@ export class QlearMcpToolkit {
       chainId: this.chainId,
       ...finality,
     };
+  }
+
+  private async quoteFactorNote(args: Record<string, unknown>) {
+    if (args.noteId === undefined || args.noteId === null) {
+      throw new Error("`noteId` is required.");
+    }
+    const slaNoteAddress = this.resolveSLANote(args.slaNote);
+    const registry8004Address = this.resolveRegistry(args.registry8004);
+    const tusd8Address =
+      args.tusd8 !== undefined
+        ? requireAddress(args.tusd8, "tusd8")
+        : (this.config.tusd8Address ??
+          (process.env.QLEAR_TUSD8_ADDRESS as Address | undefined) ??
+          TUSD8_ADDRESS);
+    const targetAnnualizedAprBps =
+      typeof args.targetAnnualizedAprBps === "number"
+        ? args.targetAnnualizedAprBps
+        : undefined;
+
+    return quoteReceivableFactorTerms({
+      client: this.publicClient,
+      chainId: this.chainId,
+      slaNoteAddress,
+      registry8004Address,
+      tusd8Address,
+      noteId: String(args.noteId),
+      targetAnnualizedAprBps,
+    });
   }
 }

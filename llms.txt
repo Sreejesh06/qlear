@@ -23,13 +23,13 @@
 
 ## Documentation
 
-- [README](README.md): Protocol overview, 60-second verification, live addresses, SDK/MCP APIs, baseline comparison, and mainnet upgrade path
-- [Keyless Verification](VERIFY.md): Read-only `pnpm verify:onchain` and `cast call` proof commands
+- [README](README.md): Protocol overview, 60-second verification, architectural novelties comparison, live addresses, SDK/MCP APIs, and mainnet upgrade path
+- [Keyless Verification](VERIFY.md): Read-only `pnpm verify:onchain`, `pnpm benchmark`, and `cast call` proof commands
 - [Judging Guide](JUDGING.md): Criteria breakdown mapped to source files, tests, baseline comparison, and mainnet readiness
 - [Aevum Platform Feedback](FEEDBACK.md): Engineering findings and resolved constraints on Chain 44005, Kernel v3.1, and Shanghai EVM
 - [Architecture](docs/ARCHITECTURE.md): Two-plane topology, state machines, wire formats, and formal invariants
 - [Threat Model](docs/THREAT_MODEL.md): Key capability matrix, 14 attack scenarios, and prompt-injection quarantine
-- [Verification Evidence](docs/EVIDENCE.md): 27 live Chain 44005 transactions, bundler UserOperation, and test inventory
+- [Verification Evidence](docs/EVIDENCE.md): 27 live Chain 44005 transactions, bundler UserOperation, 32-vector security benchmark, and 101 keyless / 110 total test inventory
 - [Security Policy](SECURITY.md): Scope and vulnerability disclosure process
 - [Third-Party Notices](NOTICE.md): MIT license and dependency attributions
 
@@ -41,13 +41,14 @@
 - [QlearERC8004Registry.sol](contracts/src/QlearERC8004Registry.sol): Confirmation of Payee, weighted reputation, and validation hooks
 - [EthActMLDSA65Adapter.sol](contracts/src/pqc/EthActMLDSA65Adapter.sol): IPQCVerifier adapter for live FIPS 204 ML-DSA-65 verification
 - [deployments/addresses.json](deployments/addresses.json): Canonical Chain 44005 and local fork 440050 addresses
-- [packages/qlear-sdk](packages/qlear-sdk/src/index.ts): TypeScript SDK for tUSD8 EIP-3009, ML-DSA-65, x402 SLA scoring, Kernel v3.1, and zkevm finality
-- [packages/qlear-mcp](packages/qlear-mcp/src/tools.ts): 6-tool stdio MCP server with prompt-injection quarantine
+- [packages/qlear-sdk](packages/qlear-sdk/src/index.ts): TypeScript SDK for tUSD8 EIP-3009, ML-DSA-65, x402 buyer & two-sided seller paywall (`x402Seller.ts`), Kernel v3.1, and zkevm finality
+- [packages/qlear-mcp](packages/qlear-mcp/src/tools.ts): 7-tool stdio MCP server (`qlear_quote_factor_note` included) with prompt-injection quarantine
 - [web](web/src/app/page.tsx): Next.js App Router console (`/`, `/notes`, `/treasury`, `/developers`)
 
 ## Verification Scripts
 
 - [scripts/verify-onchain.mjs](scripts/verify-onchain.mjs): Keyless read-only Chain 44005 state check (`pnpm verify:onchain`)
+- [scripts/benchmark-security.mjs](scripts/benchmark-security.mjs): Keyless 32-vector Chain 44005 adversarial & SLA security benchmark (`pnpm benchmark`)
 - [scripts/verify-live.sh](scripts/verify-live.sh): Live RPC/bundler/ML-DSA-65 probe, Shanghai bytecode gate, Foundry tests, and Vitest suites
 - [scripts/demo-fork.sh](scripts/demo-fork.sh): Isolated Anvil Shanghai fork (`440050`) 17-step E2E reproduction
 - [tools/check-shanghai.mjs](tools/check-shanghai.mjs): Bytecode scanner rejecting Cancun opcodes in `contracts/out`
