@@ -33,11 +33,33 @@
 
 Qlear locks each `tUSD8` order inside a deterministic `ERC-6551` Token-Bound SLA Note Vault, releases or refunds principal automatically through the `ERC-8004` Validation Registry, supports 1-transaction supplier receivable factoring, and protects treasury root actions behind scoped agent mandates plus a **NIST FIPS 204 `ML-DSA-65`** lattice seal.
 
-- **Live Web App:** **[https://qlear-one.vercel.app](https://qlear-one.vercel.app)** (`1-Click Live Demo`, adversarial prompt playground, invoice cashout, and live `ML-DSA-65` verifier on Chain `44005`)
+- **Live Web App:** **[https://qlear-one.vercel.app](https://qlear-one.vercel.app)** (`Try 1-Click Live Demo`, `Run Live 3-Step Demo`, `Proof Card (.svg)` / `Copy Audit JSON`, Chapter 3 `Key Leak Today` / `Quantum Era` + `Verify Live`, `#attack-lab` adversarial playground, `/notes` invoice cashout, and `/developers` live `ML-DSA-65` verifier on Chain `44005`)
+- **Keyless On-Chain Verification:** [`VERIFY.md`](VERIFY.md) (`pnpm verify:onchain` + copy-paste `cast call` commands with zero private keys)
 - **Judge Rubric & Evidence Map:** [`JUDGING.md`](JUDGING.md) (1-to-1 guide across all 7 criteria with file, test, and verification links)
 - **Protocol Architecture & State Machines:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Threat Model & 14 Attack Scenarios:** [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
 - **On-Chain & Fork Verification Pack:** [`docs/EVIDENCE.md`](docs/EVIDENCE.md)
+
+---
+
+## Verify in 60 Seconds
+
+| Check | Command or URL | Private Keys? | What It Proves |
+| :--- | :--- | :--- | :--- |
+| **Interactive Console** | **[qlear-one.vercel.app](https://qlear-one.vercel.app)** | None | Click **Try 1-Click Live Demo** -> **Run Live 3-Step Demo** for live Chain `44005` escrow, `12/100` chargeback, 3-strike lockout, **Proof Card (.svg)**, and `#attack-lab`. |
+| **Keyless RPC Audit** | `pnpm install && pnpm verify:onchain` | None | Reads all 7 Qlear contract bytecodes, Notes `#1..#4` `ERC-6551` vault `tUSD8` balances, `QlearHybridTreasury` PQC state, `EthActMLDSA65Adapter`, and `zkevm_verifiedBatchNumber`. |
+| **Full Live & Test Gate** | `bash scripts/verify-live.sh` | None | Live `rpc-test.qday.info` + `bundler.qday.info` probe, 0-gas `ML-DSA-65` `eth_call`, `0` Cancun opcodes, `45` keyless Foundry tests + `9` live fork tests + `50` Vitest tests (`104` total). |
+| **Isolated Shanghai Fork** | `bash scripts/demo-fork.sh` | Local Anvil only | Runs all 17 E2E transactions against live `tUSD8` and `0x3066...9919` on `--hardfork shanghai --chain-id 440050` with invariant assertions. |
+
+---
+
+## Live Console Views
+
+| Home & 3-Act Escrow Console (`/`) | Invoices & Early Cashout (`/notes`) |
+| :---: | :---: |
+| [![Qlear hero console and vault reserve on /](assets/screens/hero-console.png)](https://qlear-one.vercel.app) | [![Self-custodying ERC-6551 invoices and cashout pool on /notes](assets/screens/invoices-vaults.png)](https://qlear-one.vercel.app/notes) |
+| **Treasury Vault & Quantum Lock (`/treasury`)** | **Developers & Live `ML-DSA-65` Verifier (`/developers`)** |
+| [![Vault spend limits and ML-DSA-65 recovery on /treasury](assets/screens/quantum-treasury.png)](https://qlear-one.vercel.app/treasury) | [![Live FIPS 204 ML-DSA-65 tamper test on /developers](assets/screens/developer-verifier.png)](https://qlear-one.vercel.app/developers) |
 
 ---
 
@@ -80,14 +102,19 @@ Prerequisites: **Node.js 22+**, **pnpm 10+**, and **Foundry** (`forge`, `cast`, 
 ### 1. Turnkey Verification (No Wallet or Faucet Required)
 
 ```bash
+# Read-only Chain 44005 check across all 7 contracts, Notes #1..#4 vaults, treasury PQC state, and Abelian batch:
+pnpm install && pnpm verify:onchain
+
 # Verify live Aevum Chain 44005 RPC, bundler.qday.info, Abelian zkevm_* finality batches,
-# 0-gas on-chain ML-DSA-65 verification, Shanghai opcode check, Foundry tests & SDK/MCP tests:
+# 0-gas on-chain ML-DSA-65 verification, Shanghai opcode check, 45 keyless Foundry + 9 fork tests + 50 Vitest tests:
 bash scripts/verify-live.sh
 
 # Run all 3 Acts + 1-tx ERC-6551 receivable factoring + Quantum Key-Theft Drill end-to-end
 # on an isolated Anvil Shanghai fork of Aevum against real tUSD8 and real ML-DSA-65 verifier:
 bash scripts/demo-fork.sh
 ```
+
+**Automated Test Breakdown:** `95` keyless tests run offline in CI (`45` Foundry: `20` in `QlearSLANoteAnd8004.t.sol` + `24` in `QlearHybridTreasury.t.sol` including `3` fuzz suites x `1,024` runs + `1` stateful invariant suite in `QlearInvariant.t.sol`; plus `50` Vitest: `40` in `@qlear/sdk` + `10` in `@qlear/mcp`). Adding `--fork-url https://rpc-test.qday.info --evm-version shanghai` runs the `9` live Aevum fork tests in `contracts/test/fork/AevumLiveFork.t.sol` (`104` total). See [`VERIFY.md`](VERIFY.md) for direct `cast call` commands.
 
 ### 2. Local Aevum Shanghai Fork & Interactive Console
 
@@ -312,15 +339,29 @@ pnpm --filter examples smart-account-bundler  # Kernel v3.1 pre-deploy + rundler
 
 ---
 
+## Code Map (Files to Read First)
+
+| Component | Entry File | What It Implements |
+| :--- | :--- | :--- |
+| **Hybrid Treasury** | [`contracts/src/QlearHybridTreasury.sol`](contracts/src/QlearHybridTreasury.sol) | Order-bound `EIP-3009` deposits, scoped mandates, non-reverting 3-strike lockout, `29,953`-gas brake, and `ML-DSA-65` root governance. |
+| **SLA Note & Factoring** | [`contracts/src/QlearSLANote.sol`](contracts/src/QlearSLANote.sol) | `ERC-721` SLA Clearing Notes, deterministic `ERC-6551` vault creation, `factorNote` / `factorNoteWithAuthorization`, settlement, and chargebacks. |
+| **Token-Bound Vault** | [`contracts/src/QlearNoteAccount.sol`](contracts/src/QlearNoteAccount.sol) | `ERC-6551` escrow custody (`EscrowLockedAssetProtected`) and append-only `HistoryEntry[]` audit log. |
+| **ERC-8004 Registry** | [`contracts/src/QlearERC8004Registry.sol`](contracts/src/QlearERC8004Registry.sol) | Confirmation of Payee (`hasOfficialIdentity` bridge), weighted reputation, and `validationRequest` / `validationResponse` callbacks. |
+| **PQC Verifier Adapter** | [`contracts/src/pqc/EthActMLDSA65Adapter.sol`](contracts/src/pqc/EthActMLDSA65Adapter.sol) | `IPQCVerifier` binding live `eth-act/ml-dsa-fv` v3 (`0x3066...9919`) on Chain `44005`. |
+| **TypeScript SDK** | [`packages/qlear-sdk/src/index.ts`](packages/qlear-sdk/src/index.ts) | `tUSD8` 6-decimal helpers, `qday-pqc-sdk/v2/` `ML-DSA-65` signer, `x402` SLA evaluator, Kernel v3.1 bundler client, and `zkevm_*` finality tracker. |
+| **MCP Server** | [`packages/qlear-mcp/src/tools.ts`](packages/qlear-mcp/src/tools.ts) | 6 stdio MCP tools with typed `x402` extraction and `quarantineVendorPayloadForModel` prompt-injection redaction. |
+| **Console & Relayer** | [`web/src/app/page.tsx`](web/src/app/page.tsx) | Next.js 4-route console (`/`, `/notes`, `/treasury`, `/developers`) and `/api/relay` simulation + gasless sponsorship route. |
+| **Verification & Invariants** | [`scripts/verify-onchain.mjs`](scripts/verify-onchain.mjs) & [`contracts/test/invariants/QlearInvariant.t.sol`](contracts/test/invariants/QlearInvariant.t.sol) | Keyless Chain `44005` state verifier and 4-law multi-actor stateful Foundry invariant suite. |
+
 ## Repository Layout
 
 ```text
-assets/                    Brand mark (logo.svg) and adaptive dark/light GitHub banners
+assets/                    Brand mark (logo.svg), banners, and live console screenshots (screens/)
 contracts/                 Foundry smart contract suite (solc 0.8.24, evm_version = "shanghai")
   src/                       QlearHybridTreasury, QlearTreasuryFactory, QlearSLANote,
                              QlearNoteAccount (ERC-6551), QlearERC6551Registry,
                              QlearERC8004Registry, EthActMLDSA65Adapter
-  test/                      Unit, fuzz (>=1,000 runs), negative-control, invariants/, and fork/
+  test/                      Unit, fuzz (>=1,024 runs), negative-control, invariants/, and fork/
   script/Deploy.s.sol        Unified deployer for Chain 44005, Fork 440050, and Anvil 31337
 deployments/               Canonical exported ABIs (abis.json, abis.ts) and addresses.json
 packages/
@@ -328,13 +369,37 @@ packages/
   qlear-mcp/                 @qlear/mcp: 6-tool stdio MCP server with prompt-injection quarantine
 examples/                  Runnable CLI scripts (verify-pqc, x402-sla-demo, smart-account-bundler, check-finality)
 web/                       Next.js App Router console (/, /notes, /treasury, /developers + /api/x402/*)
-scripts/                   Turnkey verification scripts (verify-live.sh, demo-fork.sh)
+scripts/                   verify-onchain.mjs, verify-live.sh, and demo-fork.sh
 tools/check-shanghai.mjs   Bytecode scanner rejecting any Cancun opcode in compiled artifacts
 docs/                      ARCHITECTURE.md, THREAT_MODEL.md, EVIDENCE.md
+VERIFY.md                  Keyless cast call and pnpm verify:onchain guide
+llms.txt                   Machine-readable repository index (llmstxt.org format)
 ```
+
+---
+
+## Implementation Scope & Known Limits
+
+| Scope Area | Live on Chain `44005` Today | Local Shanghai Fork (`440050`) / Sandbox | Planned Mainnet Upgrade (Phase 1.5 to 4) |
+| :--- | :--- | :--- | :--- |
+| **Escrow, Factoring & Chargebacks** | All 7 Qlear contracts live & Blockscout-verified; Notes `#1..#4` settled/factored/refunded/funded against official `tUSD8`. | Reproduces full 17-step lifecycle on `anvil --hardfork shanghai` with `MockUSD8` only on empty `31337`. | External smart contract audit before real-value mainnet `USD8` custody. |
+| **Post-Quantum (`ML-DSA-65`) Boundary** | `QlearHybridTreasury` enforces `3,309B` `ML-DSA-65` signatures via `0x3066...9919` on all 6 root governance actions; Abelian anchors L2 batches (`zkevm_verifiedBatchNumber`). | Same `0x3066...9919` verifier state forked on `440050`; `CrystalDilithiumAdapter` used only on `31337` for fast fuzzing. | Underlying L2 sequencing, `tUSD8` admin, `EntryPoint v0.7`, and short-lived agent session keys use ECDSA until QDay Phases 2-5 native PQC accounts. |
+| **`ML-DSA-65` Verification Gas** | `~3.85M-3.87M gas` per root mutation using pure-Solidity `eth-act/ml-dsa-fv` v3 (`0` PQC gas on normal agent orders). | Identical gas profile on `440050`. | Swap in `NativePrecompileMLDSA65Adapter` via `updatePQCVerifierWithQuantumSeal` in QDay Phase 2 with zero migration. |
+| **`ERC-8004` SLA Adjudication** | Single designated `validatorAddress` posts deterministic latency/schema scores (`0..100`) and can never divert funds away from `ownerOf(noteId)` or `refundRecipient`. | Local deterministic validator in `demo-fork.sh` and `AevumLiveFork.t.sol`. | Staked multi-oracle `ERC-8004` committees, TEE attestations, or zkTLS delivery proofs in Phase 3. |
+| **Gasless Relayer (`/api/relay`)** | Pre-simulates via `eth_call`, blocks Anvil default keys on `44005`, and rate-limits in process memory. | Local funded relayer key on `440050`. | Shared Redis/KV rate limiting and signed merchant webhooks in Phase 1.5. |
+
+---
+
+## Original Code vs. External Dependencies
+
+| Category | Items | Provenance & License |
+| :--- | :--- | :--- |
+| **Original Qlear Code (Nov-Dec 2026)** | `QlearHybridTreasury.sol`, `QlearTreasuryFactory.sol`, `QlearSLANote.sol`, `QlearNoteAccount.sol`, `QlearERC6551Registry.sol`, `QlearERC8004Registry.sol`, `EthActMLDSA65Adapter.sol`, `@qlear/sdk`, `@qlear/mcp`, `web/` console & `/api/x402/*` routes, `scripts/verify-onchain.mjs`, `scripts/verify-live.sh`, `scripts/demo-fork.sh`, Foundry/Vitest suites. | Original Qlear implementation, MIT License ([`LICENSE`](LICENSE)). |
+| **External Libraries & Tooling** | `OpenZeppelin Contracts v5.0.2` (MIT), `forge-std` (MIT/Apache-2.0), `@noble/post-quantum` & `@noble/hashes` (MIT), `viem` / `wagmi` / `Next.js` (MIT), `@modelcontextprotocol/sdk` (MIT), and Shanghai bytecode check / fork conventions from [Aevum Starter Kit](https://github.com/qday-io/aevum-starter-kit) (MIT, © 2026 PQA Labs). | Documented with exact versions in [`NOTICE.md`](NOTICE.md). |
+| **Pre-Deployed Chain `44005` Infrastructure** | Official `tUSD8` (`0x4565...3483`), `eth-act/ml-dsa-fv` v3 (`0x3066...9919`, Apache-2.0), Official `ERC-8004` Identity (`0xF45E...36Be`), `EntryPoint v0.7` (`0x0000...a032`), `KernelFactory v3.1` (`0xaac5...E419`). | External on-chain protocol contracts called read-only or via adapters. |
 
 ---
 
 ## License & Attribution
 
-MIT Licensed. See [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md). Base Shanghai opcode check conventions and Aevum fork workflow adapt patterns from the [Aevum Starter Kit](https://github.com/qday-io/aevum-starter-kit) (MIT, © 2026 PQA Labs). On-chain `ML-DSA-65` verification on Chain `44005` calls the pre-deployed [`eth-act/ml-dsa-fv`](https://github.com/eth-act/ml-dsa-fv) contract (`0x3066c6fff86d50FcEC743A6CD9f363e710919919`).
+MIT Licensed. See [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md).

@@ -31,8 +31,9 @@ interface EIP1193Provider {
 /**
  * EIP-6963 & Injected Browser Wallet Connector.
  * Enforces QDay Aevum connection sequence:
- *   1. wallet_switchEthereumChain / wallet_addEthereumChain (0xabe5 or 0x6b6f2)
- *   2. eth_requestAccounts / wagmi connectAsync
+ *   1. eth_requestAccounts (unlock/authorize provider accounts)
+ *   2. ensureChainBeforeAccounts: wallet_switchEthereumChain / wallet_addEthereumChain (0xabe5 or 0x6b6f2)
+ *   3. wagmi connectAsync bound to the target chainId
  */
 export function ConnectWalletButton() {
   const { net, deployments } = useNetwork();

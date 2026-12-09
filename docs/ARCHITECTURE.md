@@ -36,7 +36,7 @@ flowchart TD
     Owner -->|"Root Governance: ECDSA + 3309B ML-DSA-65 Seal"| Treasury
     Treasury -->|"staticcall(pk || sig || digest)"| Adapter
     Adapter --> RawPQC
-    Brake -->|"triggerBrake() (~50k gas)"| Treasury
+    Brake -->|"triggerBrake() (29,953 gas)"| Treasury
     Agent -->|"openSLAOrder / UserOp via bundler.qday.info"| Treasury
     Treasury -->|"1. verifyPayee() CoP + Min Score"| Reg8004
     Treasury -->|"2. Mint Note & Lock tUSD8"| Note
@@ -62,7 +62,7 @@ All contracts compile under `solc 0.8.24` with `evm_version = "shanghai"`, `opti
 
 | Contract | Source File | Responsibility |
 | :--- | :--- | :--- |
-| `QlearHybridTreasury` | `contracts/src/QlearHybridTreasury.sol` | Holds working-capital `tUSD8`, processes order-bound gasless EIP-3009 deposits, enforces scoped agent mandates with a non-reverting 3-strike lockout tripwire, exposes a ~50k-gas emergency brake, and gates all 6 root governance mutations behind `ECDSA + ML-DSA-65` hybrid verification. |
+| `QlearHybridTreasury` | `contracts/src/QlearHybridTreasury.sol` | Holds working-capital `tUSD8`, processes order-bound gasless EIP-3009 deposits, enforces scoped agent mandates with a non-reverting 3-strike lockout tripwire, exposes a `29,953`-gas emergency brake, and gates all 6 root governance mutations behind `ECDSA + ML-DSA-65` hybrid verification. |
 | `QlearTreasuryFactory` | `contracts/src/QlearTreasuryFactory.sol` | Deploys isolated `QlearHybridTreasury` instances bound to any wallet or ephemeral browser session's ECDSA owner, brake key, and `ML-DSA-65` `pqcPublicKeyHash` in a single transaction. |
 | `QlearSLANote` | `contracts/src/QlearSLANote.sol` | Mints `ERC-721` SLA Clearing Notes (`QNOTE`), deploys each Note's deterministic `ERC-6551` Token-Bound Vault, locks `tUSD8` principal, executes 1-tx receivable factoring (`factorNote` / `factorNoteWithAuthorization`), and settles or refunds funds automatically upon `ERC-8004` validation or deadline timeout. |
 | `QlearNoteAccount` | `contracts/src/QlearNoteAccount.sol` | `ERC-6551` Token-Bound Vault implementation (`IERC6551Account`, `IERC6551Executable`, `IERC1271`) holding each Note's escrowed `tUSD8` and immutable-append `HistoryEntry[]` audit log (`FUNDED`, `FACTORED`, `CLEARING_FEE`, `SETTLED`, `CHARGEBACK_REFUNDED`). Protects locked `tUSD8` against direct withdrawal while `isEscrowLocked(noteId)` is true. |
@@ -95,7 +95,7 @@ stateDiagram-v2
 
 ### 3.2 Scoped Agent Mandate & Non-Reverting 3-Strike Tripwire (`QlearHybridTreasury.sol`)
 
-If an on-chain policy check simply reverted on unauthorized agent calls, a prompt-injected agent loop could probe payees and budgets indefinitely without leaving an on-chain strike counter. In `QlearHybridTreasury`, policy breaches inside `openSLAOrder` and `openSLAOrderWithSig` (`PayeeNotVerified`, `VendorScoreTooLow`, `OverPerTxCap`, `OverDailyCap`) **commit the state write** (`m.strikes += 1`), emit `PaymentBlocked`, move `0 tUSD8`, and return `(0, address(0))`.
+If an on-chain policy check reverted on unauthorized agent calls, a prompt-injected agent loop could probe payees and budgets indefinitely without leaving an on-chain strike counter. In `QlearHybridTreasury`, policy breaches inside `openSLAOrder` and `openSLAOrderWithSig` (`PayeeNotVerified`, `VendorScoreTooLow`, `OverPerTxCap`, `OverDailyCap`) **commit the state write** (`m.strikes += 1`), emit `PaymentBlocked`, move `0 tUSD8`, and return `(0, address(0))`.
 
 ```mermaid
 stateDiagram-v2
@@ -105,7 +105,7 @@ stateDiagram-v2
     StrikeRecorded --> MandateActive: Valid order within caps (strikes < maxStrikes)
     StrikeRecorded --> AgentLockedOut: strikes == maxStrikes (default 3) emits AgentLockedOut
     MandateActive --> MandateInactive: revokeMandate() by owner or brakeKey (epoch++)
-    MandateActive --> TreasuryFrozen: triggerBrake() by brakeKey or owner (~50k gas)
+    MandateActive --> TreasuryFrozen: triggerBrake() by brakeKey or owner (29,953 gas)
     AgentLockedOut --> MandateActive: resetAgentStrikesWithQuantumSeal() + configureMandate() (requires ML-DSA-65)
     TreasuryFrozen --> MandateActive: unfreezeWithQuantumSeal() (requires ML-DSA-65)
 ```
@@ -177,7 +177,7 @@ Official `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`) implements USDC-
 ### 5.2 Hybrid `ECDSA + ML-DSA-65` Quantum Seal
 Every root mutation on `QlearHybridTreasury` computes an EIP-712 `QuantumSeal` digest under domain `{ name: "QlearHybridTreasury", version: "1", chainId, verifyingContract }`:
 $$\text{digest} = \text{EIP712Hash}\big(\text{QuantumSeal}(\text{action},\ \text{paramsHash},\ \text{pqcNonce},\ \text{deadline})\big)$$
-`_verifyHybridQuantumSeal` (`QlearHybridTreasury.sol:782-811`) enforces four checks in strict order:
+`_verifyHybridQuantumSeal` (`QlearHybridTreasury.sol:790-819`) enforces four checks in strict order:
 1. **Classical Owner Authorization:** Either `msg.sender == owner` (when `ownerSig.length == 0`) or `SignatureChecker.isValidSignatureNow(owner, digest, ownerSig)` (supporting both 65-byte EOA ECDSA and `ERC-1271` Kernel Smart Account owners via gasless relay).
 2. **Public Key Commitment:** `keccak256(pqcPublicKey) == pqcPublicKeyHash` where `pqcPublicKey` is `1,952` bytes (`NIST FIPS 204 ML-DSA-65` Category 3 / 192-bit classical security). Storing the 32-byte `keccak256` hash instead of the raw 1,952-byte key avoids ~1.3M gas of `SSTORE` overhead at treasury creation while committing uniquely to the lattice key.
 3. **On-Chain Lattice Verification:** `pqcVerifier.verify(pqcPublicKey, abi.encodePacked(digest), pqcSignature)` must return `true` for the `3,309-byte` detached `ML-DSA-65` signature. `EthActMLDSA65Adapter` packs `abi.encodePacked(publicKey, signature, message)` (`1,952 + 3,309 + 32 = 5,293 bytes`) and executes a selectorless `staticcall` against QDay Aevum's live `eth-act/ml-dsa-fv` v3 contract at `0x3066c6fff86d50FcEC743A6CD9f363e710919919`. Any missing, truncated, wrong-key, or 1-bit-corrupted PQC proof reverts deterministically with `MissingMLDSA65QuantumSeal()`.
@@ -198,7 +198,7 @@ Keys and signatures generated in Node.js or the browser via `@noble/post-quantum
 | **`bundler.qday.info` ERC-7562 Unstaked Factory** | `KernelFactory v3.1` (`0xaac5D4...E419`) is unstaked on `EntryPoint v0.7` (`0x000000...a032`), causing `bundler.qday.info` to reject `UserOperation`s containing non-empty `factory`/`initCode`. | `ensureKernelV31Deployed()` checks `eth_getCode` first and deploys the Kernel v3.1 account via a legacy `KernelFactory.createAccount` tx so `UserOperation`s always carry `initCode: "0x"`. |
 | **7-wei Base Fee & Bundler WAF** | Default EIP-1559 fee estimators underprice against Aevum's 7-wei base fee (`maxPriorityFeePerGas` rejected by Rundler), and Python `User-Agent` headers trigger WAF blocks on `bundler.qday.info`. | `fetchBundlerGasFees()` queries `rundler_maxPriorityFeePerGas` (~1.2 gwei) with `User-Agent: Qlear-SDK/1.0`, applies a 10% tip buffer, and uses explicit `type: "legacy"` (`>= 1 gwei` floor) for standard transactions. |
 | **1,000-Block `eth_getLogs` Limit & HTTPS-Only RPC** | Wide `eth_getLogs` spans fail with RPC range errors; `watchContractEvent` over WebSockets fails because `rpc-test.qday.info` is HTTPS-only. | `getEventsWithBlockscoutBackfill()` fetches historical logs in one HTTP call from `explorer-test.qday.info/api?module=logs&action=getLogs` (stripping trailing `null` topics), tops up the latest 200 head blocks via `<= 1,000`-block `getLogsChunked()`, and polls over HTTPS with `retryCount: 4`. |
-| **MetaMask Per-Network Account Authorization** | Calling `eth_requestAccounts` before switching networks causes MetaMask to bind the session to the wrong chain ID and reject Chain `44005` EIP-712 signatures. | `ConnectWalletButton.tsx` executes `wallet_switchEthereumChain` / `wallet_addEthereumChain` for `0xabe5` (`44005`) or `0x6b6f2` (`440050`) *before* requesting account access. |
+| **MetaMask Per-Network Account Authorization** | Connecting on the wrong default chain causes MetaMask or wagmi sessions to reject Chain `44005` EIP-712 signatures. | `ConnectWalletButton.tsx:149-159` calls `eth_requestAccounts` to unlock provider accounts, runs `ensureChainBeforeAccounts` (`wallet_switchEthereumChain` / `wallet_addEthereumChain` for `0xabe5` or `0x6b6f2`), and then binds the session with `connectAsync({ connector, chainId })`. |
 
 ---
 
