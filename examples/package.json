@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "homepage": "https://qlear-one.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sreejesh06/qlear.git",
+    "directory": "examples"
+  },
+  "bugs": {
+    "url": "https://github.com/Sreejesh06/qlear/issues"
+  },
   "type": "module",
   "scripts": {
     "verify-pqc": "tsx --env-file-if-exists=.env src/verify-pqc.ts",

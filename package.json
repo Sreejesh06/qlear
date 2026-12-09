@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "description": "Programmable ERC-6551 SLA clearing notes, ERC-8004 validation chargebacks, and ML-DSA-65 hybrid post-quantum treasuries for tUSD8 on QDay Aevum.",
+  "homepage": "https://qlear-one.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sreejesh06/qlear.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Sreejesh06/qlear/issues"
+  },
   "license": "MIT",
   "packageManager": "pnpm@10.8.0",
   "engines": {
@@ -13,7 +21,8 @@
     "build": "pnpm --filter @qlear/sdk build && pnpm --filter @qlear/mcp build && pnpm --filter web build",
     "test": "pnpm --filter @qlear/sdk test && pnpm --filter @qlear/mcp test",
     "typecheck": "pnpm -r typecheck",
-    "check:shanghai": "node tools/check-shanghai.mjs contracts/out"
+    "check:shanghai": "node tools/check-shanghai.mjs contracts/out",
+    "verify:onchain": "node scripts/verify-onchain.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

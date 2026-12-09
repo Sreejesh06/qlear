@@ -2,6 +2,15 @@
   "name": "@qlear/sdk",
   "version": "0.1.0",
   "license": "MIT",
+  "homepage": "https://qlear-one.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sreejesh06/qlear.git",
+    "directory": "packages/qlear-sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/Sreejesh06/qlear/issues"
+  },
   "type": "module",
   "description": "TypeScript SDK for Qlear on QDay Aevum: chain resilience, 6-decimal tUSD8 EIP-3009 helpers, FIPS 204 ML-DSA-65 signer, HTTP x402 SLA verifier, ERC-4337 Kernel v3.1 bundler client, and Abelian finality tracker.",
   "main": "./dist/index.js",

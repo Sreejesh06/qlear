@@ -2,6 +2,15 @@
   "name": "@qlear/mcp",
   "version": "0.1.0",
   "license": "MIT",
+  "homepage": "https://qlear-one.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sreejesh06/qlear.git",
+    "directory": "packages/qlear-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/Sreejesh06/qlear/issues"
+  },
   "type": "module",
   "description": "Stdio Model Context Protocol (MCP) server for Qlear on QDay Aevum: ERC-8004 payee verification, mandate preflight, quarantined HTTP x402 SLA payments, ERC-6551 Note inspection, automatic SLA chargebacks, and Abelian finality tracking.",
   "main": "./dist/index.js",
