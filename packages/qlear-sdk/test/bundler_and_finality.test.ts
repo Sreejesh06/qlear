@@ -142,6 +142,45 @@ describe("ERC-4337 Kernel v3.1 bundler client for bundler.qday.info", () => {
     expect(fees.maxPriorityFeePerGas).toBeGreaterThanOrEqual(1_200_000_000n);
     expect(fees.maxFeePerGas).toBeGreaterThan(fees.maxPriorityFeePerGas);
   });
+
+  it("retries transient bundler 503 errors with an AbortSignal timeout and avoids retrying 400s", async () => {
+    let transientCalls = 0;
+    let sawSignal = false;
+    const okResult = await callQdayBundlerRpc<string>(
+      "eth_chainId",
+      [],
+      {
+        maxRetries: 2,
+        retryDelayMs: 1,
+        fetchFn: async (_url, init) => {
+          transientCalls += 1;
+          sawSignal = init?.signal instanceof AbortSignal;
+          if (transientCalls === 1) {
+            return new Response("upstream unavailable", { status: 503 });
+          }
+          return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0xabe5" }), {
+            status: 200,
+          });
+        },
+      },
+    );
+    expect(okResult).toBe("0xabe5");
+    expect(transientCalls).toBe(2);
+    expect(sawSignal).toBe(true);
+
+    let clientErrorCalls = 0;
+    await expect(
+      callQdayBundlerRpc("eth_chainId", [], {
+        maxRetries: 2,
+        retryDelayMs: 1,
+        fetchFn: async () => {
+          clientErrorCalls += 1;
+          return new Response("bad request", { status: 400 });
+        },
+      }),
+    ).rejects.toThrow(/Bundler HTTP 400/);
+    expect(clientErrorCalls).toBe(1);
+  });
 });
 
 describe("Blockscout fast event backfill and Abelian zkEVM finality tracker", () => {
@@ -234,6 +273,41 @@ describe("Blockscout fast event backfill and Abelian zkEVM finality tracker", ()
     expect(events.length).toBe(1);
     expect(events[0]!.source).toBe("blockscout");
     expect((events[0]!.args as { value: bigint }).value).toBe(50_000n);
+  });
+
+  it("retries transient Blockscout 502 errors with AbortSignal timeout", async () => {
+    const mockClient = {
+      chain: { id: AEVUM_CHAIN_ID },
+      getBlockNumber: async () => 5000n,
+      getLogs: async () => [],
+    } as unknown as PublicClient;
+
+    let attempts = 0;
+    let sawSignal = false;
+    const events = await getEventsWithBlockscoutBackfill({
+      client: mockClient,
+      address: TUSD8_ADDRESS,
+      event: transferEvent,
+      fromBlock: 4900n,
+      toBlock: 5000n,
+      maxRetries: 2,
+      retryDelayMs: 1,
+      fetchFn: async (_url, init) => {
+        attempts += 1;
+        sawSignal = init?.signal instanceof AbortSignal;
+        if (attempts === 1) {
+          return new Response("bad gateway", { status: 502 });
+        }
+        return new Response(
+          JSON.stringify({ status: "0", message: "No logs found", result: [] }),
+          { status: 200 },
+        );
+      },
+    });
+
+    expect(attempts).toBe(2);
+    expect(sawSignal).toBe(true);
+    expect(events).toEqual([]);
   });
 
   it("classifies pending -> sequenced -> virtual -> abelian_zk_verified accurately", async () => {

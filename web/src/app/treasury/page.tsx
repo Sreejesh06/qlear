@@ -99,6 +99,9 @@ export default function VaultAndSpendLimitsPage() {
   const [minScoreStr, setMinScoreStr] = useState("80");
 
   const [preflightHandle, setPreflightHandle] = useState("alpha-data.qday");
+  const [resolvedAlphaWallet, setResolvedAlphaWallet] = useState<Address>(
+    DEFAULT_ALPHA_VENDOR_WALLET,
+  );
   const [preflightWallet, setPreflightWallet] = useState<string>(
     DEFAULT_ALPHA_VENDOR_WALLET,
   );
@@ -250,6 +253,7 @@ export default function VaultAndSpendLimitsPage() {
           })
           .catch(() => [{ wallet: DEFAULT_ALPHA_VENDOR_WALLET }]);
         if (reqId !== loadReqIdRef.current) return;
+        setResolvedAlphaWallet(prof.wallet);
         setPreflightWallet((prev) =>
           prev === DEFAULT_ALPHA_VENDOR_WALLET ? prof.wallet : prev,
         );
@@ -1153,15 +1157,29 @@ export default function VaultAndSpendLimitsPage() {
               />
               <button
                 type="button"
-                disabled={!snap || !relayStatus.enabled || Boolean(busy)}
+                disabled={
+                  !snap ||
+                  !relayStatus.enabled ||
+                  !sessionBoundToBrowserPqc ||
+                  Boolean(busy)
+                }
                 onClick={() => void handleGaslessDeposit()}
-                className="btn-pill-white min-h-11 flex-1 px-5 py-2.5 text-sm"
+                className="btn-pill-white min-h-11 flex-1 px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {busy === "deposit"
                   ? "Adding Funds..."
                   : `Add $${depositAmountStr} to Vault`}
               </button>
             </div>
+            {!sessionBoundToBrowserPqc && (
+              <p className="m-0 text-xs text-white/60">
+                Viewing Shared Demo Vault. Click{" "}
+                <strong className="text-white">
+                  Create Personal Vault (No Gas Needed)
+                </strong>{" "}
+                above to enable top-ups.
+              </p>
+            )}
           </section>
 
           {/* Quick Spend Presets & Limits */}
@@ -1186,7 +1204,7 @@ export default function VaultAndSpendLimitsPage() {
                       ? "Agent Locked Out (3/3 Strikes)"
                       : snap.mandate.active
                         ? "Spend Rules Active"
-                        : "Sequenced"
+                        : "Not Armed"
                   }
                 />
               )}
@@ -1253,11 +1271,12 @@ export default function VaultAndSpendLimitsPage() {
               disabled={
                 !snap ||
                 !relayStatus.enabled ||
+                !sessionBoundToBrowserPqc ||
                 Boolean(busy) ||
                 Boolean(snap.mandate?.lockedOut)
               }
               onClick={() => void handleConfigureMandate()}
-              className="btn-pill-glass min-h-11 w-full px-5 py-2.5 text-sm"
+              className="btn-pill-glass min-h-11 w-full px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-45"
             >
               {snap?.mandate?.lockedOut
                 ? "Agent Locked — Clear Lockout Under Quantum Recovery Lock"
@@ -1265,6 +1284,15 @@ export default function VaultAndSpendLimitsPage() {
                   ? "Saving Limits..."
                   : "Save Spend Limits"}
             </button>
+            {!sessionBoundToBrowserPqc && (
+              <p className="m-0 text-xs text-white/60">
+                Viewing Shared Demo Vault. Click{" "}
+                <strong className="text-white">
+                  Create Personal Vault (No Gas Needed)
+                </strong>{" "}
+                above to configure spend limits.
+              </p>
+            )}
           </section>
 
           {/* Free Rule Simulator */}
@@ -1287,7 +1315,7 @@ export default function VaultAndSpendLimitsPage() {
                 type="button"
                 onClick={() => {
                   setPreflightHandle("alpha-data.qday");
-                  setPreflightWallet(DEFAULT_ALPHA_VENDOR_WALLET);
+                  setPreflightWallet(resolvedAlphaWallet);
                   setPreflightAmount("0.05");
                 }}
                 className="btn-pill-glass px-3 py-1.5 text-xs"
@@ -1298,7 +1326,7 @@ export default function VaultAndSpendLimitsPage() {
                 type="button"
                 onClick={() => {
                   setPreflightHandle("alpha-data.qday");
-                  setPreflightWallet(DEFAULT_ALPHA_VENDOR_WALLET);
+                  setPreflightWallet(resolvedAlphaWallet);
                   setPreflightAmount("0.90");
                 }}
                 className="btn-pill-glass px-3 py-1.5 text-xs"
@@ -1348,6 +1376,16 @@ export default function VaultAndSpendLimitsPage() {
                 className="input-ledger mono mt-1.5 tabular-nums"
               />
             </label>
+
+            {!sessionBoundToBrowserPqc && (
+              <p className="m-0 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-white/65">
+                Previewing Shared Demo Vault: click{" "}
+                <strong className="text-white">
+                  Create Personal Vault (No Gas Needed)
+                </strong>{" "}
+                above to arm active spend limits for your browser session key.
+              </p>
+            )}
 
             <button
               type="button"
@@ -1415,15 +1453,31 @@ export default function VaultAndSpendLimitsPage() {
                 Quantum Recovery Lock to resume payments.
               </div>
             ) : !confirmFreezeArmed ? (
-              <button
-                type="button"
-                disabled={!snap || !relayStatus.enabled || Boolean(busy)}
-                onClick={() => setConfirmFreezeArmed(true)}
-                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#fb7185]/35 bg-[#fb7185]/14 px-5 py-2.5 font-sans text-sm font-semibold text-[#fb7185] transition-colors hover:bg-[#fb7185]/22 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Lock size={15} aria-hidden="true" />
-                <span>Freeze Vault</span>
-              </button>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={
+                    !snap ||
+                    !relayStatus.enabled ||
+                    !sessionBoundToBrowserPqc ||
+                    Boolean(busy)
+                  }
+                  onClick={() => setConfirmFreezeArmed(true)}
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#fb7185]/35 bg-[#fb7185]/14 px-5 py-2.5 font-sans text-sm font-semibold text-[#fb7185] transition-colors hover:bg-[#fb7185]/22 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Lock size={15} aria-hidden="true" />
+                  <span>Freeze Vault</span>
+                </button>
+                {!sessionBoundToBrowserPqc && (
+                  <p className="m-0 text-xs text-white/60">
+                    Viewing Shared Demo Vault. Click{" "}
+                    <strong className="text-white">
+                      Create Personal Vault (No Gas Needed)
+                    </strong>{" "}
+                    above to test emergency freeze.
+                  </p>
+                )}
+              </div>
             ) : (
               <div className="flex flex-col gap-2.5 rounded-2xl border border-[#fb7185]/35 bg-[#fb7185]/10 p-3.5">
                 <span className="text-xs font-semibold text-white">

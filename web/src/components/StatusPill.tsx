@@ -20,6 +20,7 @@ export type SemanticStatus =
   | "Sequenced"
   | "Treasury Frozen"
   | "Mandate Active"
+  | "Not Armed"
   | "Read-Only RPC Inspection"
   | "Live Chain 44005"
   | "Local Fork 440050";
@@ -46,6 +47,7 @@ const VARIANT_CLASS: Record<SemanticStatus, string> = {
   Sequenced: "pill-neutral",
   "Treasury Frozen": "pill-rose",
   "Mandate Active": "pill-emerald",
+  "Not Armed": "pill-neutral",
   "Read-Only RPC Inspection": "pill-neutral",
   "Live Chain 44005": "pill-emerald",
   "Local Fork 440050": "pill-violet",

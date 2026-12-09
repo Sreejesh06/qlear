@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
+  Download,
   Plus,
   RefreshCw,
 } from "lucide-react";
@@ -697,6 +698,12 @@ export default function InvoicesAndCashoutPage() {
         return;
       }
 
+      if (net.chain.id !== 440050) {
+        throw new Error(
+          `Early Cashout on Live Chain ${net.chain.id} requires connecting owner wallet ${shortHex(note.currentOwner, 6, 4)}. Zero-wallet visitors can switch to Local Sandbox (440050) or click Verify & Release below.`,
+        );
+      }
+
       const res = await fetch("/api/relay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -781,6 +788,67 @@ export default function InvoicesAndCashoutPage() {
     }
   }
 
+  function handleExportLedgerCsv() {
+    if (notes.length === 0) return;
+    const escapeCell = (val: string | number | boolean): string => {
+      const str = String(val);
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+    const headers = [
+      "noteId",
+      "orderId",
+      "status",
+      "payeeHandle",
+      "amountTusd8",
+      "vaultBalanceTusd8",
+      "vaultAddress",
+      "buyer",
+      "currentOwner",
+      "factored",
+      "factoredTo",
+      "factorPurchasePriceTusd8",
+      "minValidationScore",
+      "finalScore",
+      "createdAt",
+      "deadline",
+      "resolvedAt",
+      "finalityStage",
+      "historyEvents",
+    ];
+    const rows = notes.map((n) => [
+      n.noteId.toString(),
+      n.orderId,
+      humanStatusForNote(n.status),
+      n.payeeHandle,
+      formatTusd8(n.amount, 6),
+      formatTusd8(n.vaultBalance, 6),
+      n.vault,
+      n.buyer,
+      n.currentOwner,
+      n.factored,
+      n.factoredTo,
+      formatTusd8(n.factorPurchasePrice, 6),
+      n.minValidationScore,
+      n.finalScore,
+      n.createdAt.toString(),
+      n.deadline.toString(),
+      n.resolvedAt.toString(),
+      n.finalityStage,
+      n.history.map((h) => h.action).join(" | "),
+    ]);
+    const csv = [
+      headers.map(escapeCell).join(","),
+      ...rows.map((r) => r.map(escapeCell).join(",")),
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `qlear-invoices-chain-${net.chain.id}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   const feeForSelected = selectedNote
     ? selectedNote.status === 2
       ? (selectedNote.amount * 25n) / 10_000n
@@ -830,6 +898,15 @@ export default function InvoicesAndCashoutPage() {
                 <span>Create Test Invoice ($0.20)</span>
               </button>
             )}
+            <button
+              type="button"
+              disabled={notes.length === 0}
+              onClick={handleExportLedgerCsv}
+              className="btn-pill-glass min-h-11 px-4 py-2.5 text-xs sm:text-sm"
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Export Ledger CSV</span>
+            </button>
             <button
               type="button"
               disabled={loading}
@@ -1172,36 +1249,67 @@ export default function InvoicesAndCashoutPage() {
                     </div>
                     <p className="m-0 text-xs leading-relaxed text-white/65">
                       Get paid today instead of waiting on delivery checks. The
-                      escrowed payment transfers cleanly to the buyer of this
-                      invoice once verified.
+                      escrowed payment transfers cleanly to the liquidity buyer
+                      (factor) of this invoice once verified.
                     </p>
 
                     {!selectedNote.factored ? (
-                      <div className="flex flex-col gap-2.5">
-                        <label className="text-xs font-medium text-white/75">
-                          Upfront Cashout Amount (tUSD8)
-                          <input
-                            type="text"
-                            value={customFactorPrice}
-                            onChange={(e) =>
-                              setCustomFactorPrice(e.target.value)
-                            }
-                            className="input-ledger mono mt-1.5 tabular-nums"
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          disabled={
-                            Boolean(busyAction) || !relayStatus.enabled
-                          }
-                          onClick={() => void handleFactorNote(selectedNote)}
-                          className="btn-pill-accent min-h-11 w-full px-5 py-2.5 text-sm"
-                        >
-                          {busyAction === "factor"
-                            ? "Cashing Out..."
-                            : `Cash Out Early ($${customFactorPrice})`}
-                        </button>
-                      </div>
+                      (() => {
+                        const isOwnerWalletConnected = Boolean(
+                          isConnected &&
+                            walletAddr &&
+                            walletChainId === net.chain.id &&
+                            deployments.slaNote &&
+                            bundle &&
+                            walletAddr.toLowerCase() ===
+                              selectedNote.currentOwner.toLowerCase(),
+                        );
+                        const canCashOutEarly =
+                          isOwnerWalletConnected ||
+                          (net.chain.id === 440050 && relayStatus.enabled);
+
+                        return (
+                          <div className="flex flex-col gap-2.5">
+                            <label className="text-xs font-medium text-white/75">
+                              Upfront Cashout Amount (tUSD8)
+                              <input
+                                type="text"
+                                value={customFactorPrice}
+                                onChange={(e) =>
+                                  setCustomFactorPrice(e.target.value)
+                                }
+                                className="input-ledger mono mt-1.5 tabular-nums"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              disabled={Boolean(busyAction) || !canCashOutEarly}
+                              onClick={() => void handleFactorNote(selectedNote)}
+                              className="btn-pill-accent min-h-11 w-full px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              {busyAction === "factor"
+                                ? "Cashing Out..."
+                                : `Cash Out Early ($${customFactorPrice})`}
+                            </button>
+                            {!canCashOutEarly && (
+                              <p className="m-0 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-white/65">
+                                Live Chain {net.chain.id} requires the connected
+                                owner wallet (
+                                <code className="mono text-white">
+                                  {shortHex(selectedNote.currentOwner, 6, 4)}
+                                </code>
+                                ) to sign <code className="mono">factorNote</code>.
+                                Switch to Local Sandbox (<code className="mono">440050</code>)
+                                for zero-wallet factoring, or click{" "}
+                                <strong className="text-white">
+                                  Verify &amp; Release
+                                </strong>{" "}
+                                below.
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()
                     ) : (
                       <div className="rounded-xl border border-[#34d399]/25 bg-[#34d399]/10 p-3 text-xs text-[#34d399]">
                         Already cashed out early for{" "}

@@ -471,9 +471,10 @@ curl -s "${originSample}/api/x402/poisoned-feed?chainId=${net.chain.id}" | jq .`
             QLEAR_SLA_NOTE_ADDRESS:
               deployments.slaNote ??
               "0x0000000000000000000000000000000000000000",
-            QLEAR_ERC8004_ADDRESS:
+            QLEAR_REGISTRY_8004_ADDRESS:
               deployments.erc8004Registry ??
               "0x0000000000000000000000000000000000000000",
+            QLEAR_AGENT_ADDRESS: "0xAe0aFC0A7c97249656E2d724603985B8816900FF",
           },
         },
       },

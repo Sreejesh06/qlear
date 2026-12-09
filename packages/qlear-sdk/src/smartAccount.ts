@@ -23,6 +23,7 @@ import {
   AEVUM_OFFICIAL_ADDRESSES,
   sendLegacyTransaction,
 } from "./chain.js";
+import { fetchWithRetry } from "./http.js";
 
 /** ERC-4337 EntryPoint v0.7 deployed on QDay Aevum Testnet. */
 export const ENTRYPOINT_V07_ADDRESS: Address = AEVUM_OFFICIAL_ADDRESSES.entryPointV07;
@@ -235,6 +236,9 @@ export interface BundlerRpcCallOptions {
   bundlerUrl?: string;
   fetchFn?: typeof globalThis.fetch;
   userAgent?: string;
+  timeoutMs?: number;
+  maxRetries?: number;
+  retryDelayMs?: number;
 }
 
 /**
@@ -254,19 +258,28 @@ export async function callQdayBundlerRpc<T = unknown>(
     throw new Error(`Invalid bundler User-Agent "${userAgent}": must not use a Python User-Agent header.`);
   }
 
-  const response = await fetchImpl(bundlerUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "User-Agent": userAgent,
+  const response = await fetchWithRetry(
+    fetchImpl,
+    bundlerUrl,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": userAgent,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: Date.now(),
+        method,
+        params,
+      }),
     },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: Date.now(),
-      method,
-      params,
-    }),
-  });
+    {
+      timeoutMs: options.timeoutMs,
+      maxRetries: options.maxRetries,
+      retryDelayMs: options.retryDelayMs,
+    },
+  );
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "");

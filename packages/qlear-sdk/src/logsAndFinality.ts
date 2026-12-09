@@ -16,6 +16,7 @@ import {
   AEVUM_RPC_URL,
   MAX_LOG_RANGE,
 } from "./chain.js";
+import { fetchWithRetry } from "./http.js";
 
 export interface ChunkedLogsArgs<E extends AbiEvent> {
   address: Address;
@@ -93,6 +94,9 @@ export interface FastEventBackfillParams<E extends AbiEvent> {
   fetchFn?: typeof globalThis.fetch;
   /** Number of trailing head blocks always topped up via `getLogsChunked` to handle explorer indexing lag. */
   headTopUpBlocks?: bigint;
+  timeoutMs?: number;
+  maxRetries?: number;
+  retryDelayMs?: number;
 }
 
 function parseHexOrDecimalBigInt(val: string): bigint {
@@ -148,13 +152,22 @@ export async function getEventsWithBlockscoutBackfill<E extends AbiEvent>(
         topic0,
       });
       const url = `${explorerApiUrl.replace(/\/$/, "")}?${query.toString()}`;
-      const res = await fetchFn(url, {
-        method: "GET",
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "Qlear-SDK/1.0",
+      const res = await fetchWithRetry(
+        fetchFn,
+        url,
+        {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            "User-Agent": "Qlear-SDK/1.0",
+          },
         },
-      });
+        {
+          timeoutMs: params.timeoutMs,
+          maxRetries: params.maxRetries,
+          retryDelayMs: params.retryDelayMs,
+        },
+      );
 
       if (res.ok) {
         const body = (await res.json()) as {

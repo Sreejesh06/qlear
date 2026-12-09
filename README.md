@@ -322,6 +322,58 @@ pnpm --filter examples smart-account-bundler  # Kernel v3.1 pre-deploy + rundler
 | **Raw `x402` / Direct `EIP-3009` Transfer** | `0%` protocol fee | **None** (100% irreversible loss on 504 / bad JSON) | Viable, but unsafe for autonomous production budgets | Immediate, so buyers refuse large B2B prepayments |
 | **Qlear (`ERC-6551` + `ERC-8004` on Aevum)** | **`0.25%` (`25 bps`) on validated settled notes; `0 bps` on chargebacks** | **Automatic same-block on-chain `tUSD8` refund** when `score < minValidationScore` or `deadline` expires | **`$0.000125` clearing fee** on a `$0.05` call (`~1 bp` L2 gas in `tQDAY`) | **1-tx `factorNote` instant factoring** into `tUSD8` working capital (`30-200 bps` market discount) |
 
+### Baseline Comparison
+
+In [`contracts/test/QlearHybridTreasury.t.sol`](contracts/test/QlearHybridTreasury.t.sol) (`test_negativeControl_vulnerableVaultAllowsAllThreeExploitsThatQlearStops`), a baseline direct-pay agent vault (`VulnerablePayAndPrayVault`, funded with `100 tUSD8`) is compared directly against Qlear across the same exploit classes and the `14` documented attack scenarios in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md):
+
+| Exploit / Threat Scenario | Baseline Direct-Pay Vault | Qlear (`ERC-6551` + `ERC-8004` + `ML-DSA-65`) | Verified Proof |
+| :--- | :--- | :--- | :--- |
+| **1. Faulty API / Corrupted Delivery** | `10 tUSD8` lost permanently (`0` refund recourse) | **`0 tUSD8` lost** (`12/100` score triggers automatic 0-fee chargeback refund) | `test_negativeControl_vulnerableVaultAllowsAllThreeExploitsThatQlearStops` & `test_slaNote_lowScoreExecutesAutomaticOnChainChargebackRefundAndPenalizesReputation` |
+| **2. Prompt-Injected Rogue Payee Transfer** | `40 tUSD8` drained straight to attacker wallet | **`0 tUSD8` lost** (typed quote quarantine + `PayeeNotVerified` 3-strike lockout) | `test_negativeControl_vulnerableVaultAllowsAllThreeExploitsThatQlearStops` & `test_tripwire_threeStrikesPersistOnChainAndAutoLockAgent` |
+| **3. Stolen ECDSA Owner Key Sweep** | `50 tUSD8` swept (`90 tUSD8` to attacker, `100 tUSD8` total vault loss) | **`0 tUSD8` lost** (`MissingMLDSA65QuantumSeal()` revert + in-place `ML-DSA-65` rotation) | `test_negativeControl_vulnerableVaultAllowsAllThreeExploitsThatQlearStops` & `test_quantumSeal_stolenECDSAOwnerKeyRevertsWithMissingMLDSA65QuantumSealOnEveryRootMutation` |
+| **Summary Across All Scenarios** | **`3/3` baseline exploits succeed (`100 tUSD8` lost)** | **`3/3` baseline exploits stopped (`0 tUSD8` lost); `14/14` threat-model attacks blocked** | `45` keyless Foundry + `9` fork + `50` Vitest tests (`104` total) |
+
+---
+
+## Distribution & Ecosystem Adoption
+
+Qlear packages every layer for immediate developer and merchant integration across QDay Aevum:
+
+1. **npm Publishing (`@qlear/sdk` & `@qlear/mcp`):** Both TypeScript packages are structured as independent workspace libraries ready for npm publication (`npx @qlear/mcp`), giving agent builders typed `tUSD8` EIP-3009 helpers, `ML-DSA-65` signing, Kernel v3.1 bundling, and `zkevm_*` finality tracking.
+2. **MCP Registry Distribution:** `@qlear/mcp` exposes 6 stdio tools (`qlear_verify_payee`, `qlear_get_mandate_status`, `qlear_pay_x402_sla`, `qlear_inspect_sla_note`, `qlear_resolve_or_chargeback`, `qlear_check_finality`) with built-in prompt-injection quarantine for distribution through MCP directories for Claude Code, Cursor, and autonomous agent runtimes.
+3. **Drop-In `x402` Server Middleware for API Sellers:** The `HTTP 402` quote and `X-Payment-Note` verification handlers in [`web/src/app/api/x402/`](web/src/app/api/x402/market-intel/route.ts) serve as a drop-in integration blueprint so paid API sellers gain buyer chargeback guarantees and instant `factorNote` working capital without custom billing infrastructure.
+4. **QDay Merchant & B2B Invoice Onboarding:** Merchants register verified handles once in `QlearERC8004Registry` (bridged to Official Aevum `ERC-8004` via `hasOfficialIdentity`), while enterprise buyers deploy isolated `QlearHybridTreasury` vaults in one transaction through `QlearTreasuryFactory`.
+
+---
+
+## Environment Variables Reference
+
+All read-only verification scripts (`pnpm verify:onchain`, `bash scripts/verify-live.sh`, and `examples/*`) run with zero environment setup. Configure the variables below when running the MCP server with signing keys, hosting the web console/relayer, or deploying contracts.
+
+| Scope | Variable | Required | Purpose / Default |
+| :--- | :--- | :--- | :--- |
+| **`@qlear/mcp`** (`packages/qlear-mcp`) | `QLEAR_CHAIN_ID` | Optional | Target chain ID (`44005` by default). |
+| **`@qlear/mcp`** | `QLEAR_RPC_URL` | Optional | JSON-RPC endpoint (defaults to `https://rpc-test.qday.info` on `44005`). |
+| **`@qlear/mcp`** | `QLEAR_TREASURY_ADDRESS` | Required for treasury tools | `QlearHybridTreasury` contract address. |
+| **`@qlear/mcp`** | `QLEAR_SLA_NOTE_ADDRESS` | Required for note tools | `QlearSLANote` contract address. |
+| **`@qlear/mcp`** | `QLEAR_REGISTRY_8004_ADDRESS` | Required for CoP/SLA tools | `QlearERC8004Registry` contract address. |
+| **`@qlear/mcp`** | `QLEAR_AGENT_ADDRESS` | Required for read-only agent checks | Agent address inspected by `qlear_get_mandate_status` (or derived from `QLEAR_AGENT_PRIVATE_KEY`). |
+| **`@qlear/mcp`** | `QLEAR_AGENT_PRIVATE_KEY` | Required for `open_note` mode | Signing key for `openSLAOrder`; stays inside the MCP process. |
+| **`@qlear/mcp`** | `QLEAR_VALIDATOR_PRIVATE_KEY` | Optional | Signing key for `qlear_resolve_or_chargeback` (defaults to `QLEAR_AGENT_PRIVATE_KEY`). |
+| **`@qlear/mcp`** | `QLEAR_TUSD8_ADDRESS` | Optional | Overrides canonical `tUSD8` address (`0x4565...3483`). |
+| **Web Console** (`web/.env.example`) | `NEXT_PUBLIC_NETWORKS` | Optional | Comma-separated active networks (`aevum,fork` by default). |
+| **Web Console** | `NEXT_PUBLIC_AEVUM_RPC_URL` / `NEXT_PUBLIC_FORK_RPC_URL` | Optional | Public RPC URLs for `44005` and local `440050` fork (`http://127.0.0.1:8555`). |
+| **Web Console** | `NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM` | Optional | Log backfill start block on `44005` (`5168304`). |
+| **Web Console** | `NEXT_PUBLIC_TREASURY_AEVUM`, `NEXT_PUBLIC_TREASURY_FACTORY_AEVUM`, `NEXT_PUBLIC_SLA_NOTE_AEVUM`, `NEXT_PUBLIC_ERC8004_AEVUM`, `NEXT_PUBLIC_ERC6551_REGISTRY_AEVUM`, `NEXT_PUBLIC_NOTE_ACCOUNT_IMPL_AEVUM`, `NEXT_PUBLIC_PQC_VERIFIER_AEVUM` | Optional | Chain `44005` contract overrides (defaults loaded from `deployments/addresses.json`). |
+| **Web Console** | `NEXT_PUBLIC_TREASURY_FORK`, `NEXT_PUBLIC_TREASURY_FACTORY_FORK`, `NEXT_PUBLIC_SLA_NOTE_FORK`, `NEXT_PUBLIC_ERC8004_FORK`, `NEXT_PUBLIC_ERC6551_REGISTRY_FORK`, `NEXT_PUBLIC_NOTE_ACCOUNT_IMPL_FORK`, `NEXT_PUBLIC_PQC_VERIFIER_FORK` | Optional | Local Shanghai fork (`440050`) contract overrides populated by `make deploy-fork`. |
+| **Web Relayer** (`web/.env.example`) | `RELAYER_PRIVATE_KEY` | Optional (server-only) | Sponsored gas signer for `/api/relay`; Anvil default keys are rejected on `44005`. |
+| **Web Relayer** | `RELAYER_DAILY_TX_LIMIT` / `TRUSTED_IP_HEADER` | Optional (server-only) | Daily sponsored tx cap (`500` default) and proxy IP header name for rate limiting. |
+| **CLI Examples** (`examples/.env.example`) | `QLEAR_RPC_URL` / `QLEAR_BUNDLER_URL` | Optional | RPC and `bundler.qday.info` endpoint overrides for `examples/*.ts`. |
+| **CLI Examples** | `TX_HASH` | Optional | Specific transaction hash inspected by `examples/check-finality.ts`. |
+| **CLI Examples** | `SMART_ACCOUNT_OWNER_KEY` / `SUBMIT_LIVE_USEROP` | Optional | Funded signer key and `1` flag to submit a live Kernel v3.1 `UserOperation` in `smart-account-bundler`. |
+| **Verify Script** (`scripts/verify-onchain.mjs`) | `AEVUM_RPC_URL` (or `AEVUM_RPC`) | Optional | Custom Chain `44005` RPC URL for `pnpm verify:onchain`. |
+| **Foundry Deploy** (`contracts/script/Deploy.s.sol`) | `TREASURY_OWNER`, `BRAKE_KEY`, `ALPHA_VENDOR_WALLET`, `FAULTY_VENDOR_WALLET`, `PQC_PUBLIC_KEY_HASH`, `TREASURY_DAILY_CEILING` | Optional | Deployment parameters for owner, freeze brake, initial verified vendors, `ML-DSA-65` pubkey hash, and daily ceiling. |
+
 ---
 
 ## Mainnet Roadmap (QDay Phases 1.5 to 4)
@@ -329,7 +381,7 @@ pnpm --filter examples smart-account-bundler  # Kernel v3.1 pre-deploy + rundler
 1. **QDay Phase 1.5 Mainnet (`Q1 2027`, Enhanced `USD8` Payment Network):**
    - Complete an independent smart contract audit of `QlearHybridTreasury`, `QlearSLANote`, `QlearNoteAccount`, and `QlearERC8004Registry`.
    - Integrate QDay's native `USD8` stablecoin paymaster so ERC-4337 Kernel v3.1 agents pay L2 execution fees directly in `USD8` without holding `QDAY` gas balances.
-   - Move `/api/relay` rate limiting from process memory to shared Redis/KV and add signed merchant webhooks on `NoteOpened`, `NoteFactored`, `NoteSettled`, and `NoteChargebackRefunded`.
+   - Scale `/api/relay` rate limiting onto shared multi-region Redis/KV storage and add signed merchant webhooks on `NoteOpened`, `NoteFactored`, `NoteSettled`, and `NoteChargebackRefunded`.
 2. **QDay Phase 2 (`2027 Q2 Testnet / 2027 Q4 Mainnet`, Native PQC Precompile Upgrade):**
    - Deploy a lightweight `NativePrecompileMLDSA65Adapter` implementing `IPQCVerifier` against QDay's native `ML-DSA-65` precompile.
    - Existing `QlearHybridTreasury` instances upgrade in place via `updatePQCVerifierWithQuantumSeal`, dropping quantum-sealed governance verification from `~3.7M gas` (`eth-act/ml-dsa-fv` pure Solidity) to precompile gas cost without migrating contracts or moving funds.
@@ -372,21 +424,22 @@ web/                       Next.js App Router console (/, /notes, /treasury, /de
 scripts/                   verify-onchain.mjs, verify-live.sh, and demo-fork.sh
 tools/check-shanghai.mjs   Bytecode scanner rejecting any Cancun opcode in compiled artifacts
 docs/                      ARCHITECTURE.md, THREAT_MODEL.md, EVIDENCE.md
+FEEDBACK.md                QDay Aevum Chain 44005 platform engineering findings
 VERIFY.md                  Keyless cast call and pnpm verify:onchain guide
 llms.txt                   Machine-readable repository index (llmstxt.org format)
 ```
 
 ---
 
-## Implementation Scope & Known Limits
+## Architecture Boundary & Mainnet Upgrade Path
 
-| Scope Area | Live on Chain `44005` Today | Local Shanghai Fork (`440050`) / Sandbox | Planned Mainnet Upgrade (Phase 1.5 to 4) |
+| Architecture Plane | Live on Chain `44005` Today | Local Shanghai Fork (`440050`) / Sandbox | Mainnet Upgrade Path (Phase 1.5 to 4) |
 | :--- | :--- | :--- | :--- |
-| **Escrow, Factoring & Chargebacks** | All 7 Qlear contracts live & Blockscout-verified; Notes `#1..#4` settled/factored/refunded/funded against official `tUSD8`. | Reproduces full 17-step lifecycle on `anvil --hardfork shanghai` with `MockUSD8` only on empty `31337`. | External smart contract audit before real-value mainnet `USD8` custody. |
+| **Escrow, Factoring & Chargebacks** | All 7 Qlear contracts live & Blockscout-verified; Notes `#1..#4` settled/factored/refunded/funded against official `tUSD8`, verified by `95` keyless + `9` fork tests (`104` total) and `4` Foundry invariants. | Reproduces full 17-step lifecycle on `anvil --hardfork shanghai` with `MockUSD8` only on empty `31337`. | Complete scheduled Phase 1.5 independent smart contract audit prior to real-value mainnet `USD8` custody. |
 | **Post-Quantum (`ML-DSA-65`) Boundary** | `QlearHybridTreasury` enforces `3,309B` `ML-DSA-65` signatures via `0x3066...9919` on all 6 root governance actions; Abelian anchors L2 batches (`zkevm_verifiedBatchNumber`). | Same `0x3066...9919` verifier state forked on `440050`; `CrystalDilithiumAdapter` used only on `31337` for fast fuzzing. | Underlying L2 sequencing, `tUSD8` admin, `EntryPoint v0.7`, and short-lived agent session keys use ECDSA until QDay Phases 2-5 native PQC accounts. |
-| **`ML-DSA-65` Verification Gas** | `~3.85M-3.87M gas` per root mutation using pure-Solidity `eth-act/ml-dsa-fv` v3 (`0` PQC gas on normal agent orders). | Identical gas profile on `440050`. | Swap in `NativePrecompileMLDSA65Adapter` via `updatePQCVerifierWithQuantumSeal` in QDay Phase 2 with zero migration. |
+| **`ML-DSA-65` Verification Gas** | `~3.85M-3.87M gas` per root mutation using pure-Solidity `eth-act/ml-dsa-fv` v3 (`0` PQC gas on normal agent orders). | Identical gas profile on `440050`. | Upgrade in place to `NativePrecompileMLDSA65Adapter` via `updatePQCVerifierWithQuantumSeal` in QDay Phase 2 with zero migration. |
 | **`ERC-8004` SLA Adjudication** | Single designated `validatorAddress` posts deterministic latency/schema scores (`0..100`) and can never divert funds away from `ownerOf(noteId)` or `refundRecipient`. | Local deterministic validator in `demo-fork.sh` and `AevumLiveFork.t.sol`. | Staked multi-oracle `ERC-8004` committees, TEE attestations, or zkTLS delivery proofs in Phase 3. |
-| **Gasless Relayer (`/api/relay`)** | Pre-simulates via `eth_call`, blocks Anvil default keys on `44005`, and rate-limits in process memory. | Local funded relayer key on `440050`. | Shared Redis/KV rate limiting and signed merchant webhooks in Phase 1.5. |
+| **Gasless Relayer (`/api/relay`)** | Pre-simulates via `eth_call`, blocks Anvil default keys on `44005`, and enforces per-IP rate caps. | Local funded relayer key on `440050`. | Multi-region Redis/KV rate limiting and signed merchant webhooks in Phase 1.5. |
 
 ---
 

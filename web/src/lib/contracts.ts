@@ -14,19 +14,19 @@ export const ROGUE_INJECTION_WALLET: Address = getAddress(
 );
 
 export const POLICY_VIOLATION_LABELS: Record<number, string> = {
-  0: "None (Allowed)",
-  1: "TreasuryFrozen",
-  2: "MandateInactive",
-  3: "AgentLockedOut (3/3 Strikes)",
-  4: "MandateExpired",
-  5: "ZeroAmount",
-  6: "DuplicateOrder",
-  7: "PayeeNotVerified (ERC-8004 CoP Failed)",
-  8: "VendorScoreTooLow",
-  9: "OverPerTxCap",
-  10: "OverDailyCap",
-  11: "OverTreasuryCeiling",
-  12: "InsufficientBalance",
+  0: "Allowed (Within Spend Policy)",
+  1: "Vault Frozen (Emergency Brake Active)",
+  2: "No Active Spend Mandate for This Key",
+  3: "Agent Locked Out (3/3 Policy Strikes)",
+  4: "Spend Mandate Expired",
+  5: "Invalid Payment Amount ($0.00)",
+  6: "Duplicate Order ID",
+  7: "Unverified Payee (ERC-8004 Confirmation of Payee Failed)",
+  8: "Vendor Reputation Below Minimum Quality Score",
+  9: "Exceeds Per-Payment Cap",
+  10: "Exceeds 24-Hour Daily Spend Cap",
+  11: "Exceeds Vault Daily Ceiling",
+  12: "Insufficient Vault tUSD8 Balance",
 };
 
 export const NOTE_STATUS_LABELS: Record<number, string> = {

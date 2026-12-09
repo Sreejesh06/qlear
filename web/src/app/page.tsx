@@ -786,30 +786,15 @@ export default function HomePage() {
     const rawDeliveryBody = await deliveryRes.text();
     const elapsedLatencyMs = Math.max(1, Math.round(performance.now() - t0));
 
-    const valRes = await fetch("/api/relay", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "evaluate_and_validate_sla",
-        chainId: net.chain.id,
-        noteId: openJson.noteId,
-        rawDeliveryBody,
-        deliveryHttpStatus: deliveryRes.status,
-        elapsedLatencyMs,
-        maxLatencyMs: quote.maxLatencyMs,
-        requiredKeys: quote.requiredKeys,
-      }),
+    const valJson = await evaluateAndValidateSlaWithRetry({
+      chainId: net.chain.id,
+      noteId: openJson.noteId,
+      rawDeliveryBody,
+      deliveryHttpStatus: deliveryRes.status,
+      elapsedLatencyMs,
+      maxLatencyMs: quote.maxLatencyMs,
+      requiredKeys: quote.requiredKeys,
     });
-    const valJson = (await valRes.json()) as {
-      hash?: Hex;
-      blockNumber?: string;
-      gasUsed?: string;
-      verdict?: { score: number; reason: string };
-      error?: string;
-    };
-    if (!valRes.ok || !valJson.hash) {
-      throw new Error(valJson.error ?? "Delivery verification failed.");
-    }
 
     appendEntry({
       act: 1,
@@ -827,6 +812,66 @@ export default function HomePage() {
 
     await refreshTreasurySnapshot(treasuryAddr, bundle.agentSession.address);
     return treasuryAddr;
+  }
+
+  async function evaluateAndValidateSlaWithRetry(payload: {
+    chainId: number;
+    noteId: string;
+    rawDeliveryBody: string;
+    deliveryHttpStatus: number;
+    elapsedLatencyMs: number;
+    maxLatencyMs: number;
+    requiredKeys?: readonly string[];
+  }): Promise<{
+    hash: Hex;
+    blockNumber?: string;
+    gasUsed?: string;
+    verdict?: { score: number; reason: string };
+  }> {
+    let lastError = "Delivery verification failed.";
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const valRes = await fetch("/api/relay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "evaluate_and_validate_sla",
+            ...payload,
+          }),
+        });
+        const valJson = (await valRes.json()) as {
+          hash?: Hex;
+          blockNumber?: string;
+          gasUsed?: string;
+          verdict?: { score: number; reason: string };
+          error?: string;
+        };
+        if (valRes.ok && valJson.hash) {
+          return {
+            hash: valJson.hash,
+            blockNumber: valJson.blockNumber,
+            gasUsed: valJson.gasUsed,
+            verdict: valJson.verdict,
+          };
+        }
+        lastError =
+          valJson.error ?? `Delivery verification failed (HTTP ${valRes.status}).`;
+        if (valRes.status >= 400 && valRes.status < 500 && valRes.status !== 429) {
+          break;
+        }
+      } catch (err) {
+        lastError =
+          err instanceof Error
+            ? err.message
+            : "Network error during delivery verification.";
+      }
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+      }
+    }
+    throw new Error(
+      `Invoice #${payload.noteId} is safely funded in escrow, but automatic verification could not complete (${lastError}). Open /notes and click "Verify & Release" on Invoice #${payload.noteId} to settle or refund.`,
+    );
   }
 
   async function executeAct2(
@@ -979,30 +1024,15 @@ export default function HomePage() {
     const corruptedBody = await deliveryRes.text();
     const elapsedLatencyMs = Math.max(1, Math.round(performance.now() - t0));
 
-    const valRes = await fetch("/api/relay", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "evaluate_and_validate_sla",
-        chainId: net.chain.id,
-        noteId: openJson.noteId,
-        rawDeliveryBody: corruptedBody,
-        deliveryHttpStatus: deliveryRes.status,
-        elapsedLatencyMs,
-        maxLatencyMs: quote.maxLatencyMs,
-        requiredKeys: quote.requiredKeys,
-      }),
+    const valJson = await evaluateAndValidateSlaWithRetry({
+      chainId: net.chain.id,
+      noteId: openJson.noteId,
+      rawDeliveryBody: corruptedBody,
+      deliveryHttpStatus: deliveryRes.status,
+      elapsedLatencyMs,
+      maxLatencyMs: quote.maxLatencyMs,
+      requiredKeys: quote.requiredKeys,
     });
-    const valJson = (await valRes.json()) as {
-      hash?: Hex;
-      blockNumber?: string;
-      gasUsed?: string;
-      verdict?: { score: number; reason: string };
-      error?: string;
-    };
-    if (!valRes.ok || !valJson.hash) {
-      throw new Error(valJson.error ?? "Refund transaction failed.");
-    }
 
     const treasuryBalAfter = await client.readContract({
       address: deployments.tusd8,
@@ -1440,12 +1470,16 @@ export default function HomePage() {
                 return (
                   <div
                     key={row.act}
-                    onClick={() => setFocusedScenario(row.act)}
-                    className={`group flex cursor-pointer items-center justify-between gap-3 py-4 transition-colors ${
+                    className={`group flex items-center justify-between gap-3 py-4 transition-colors ${
                       isFocused ? "opacity-100" : "opacity-75 hover:opacity-100"
                     }`}
                   >
-                    <div className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      aria-pressed={isFocused}
+                      onClick={() => setFocusedScenario(row.act)}
+                      className="flex flex-1 cursor-pointer items-start gap-3 border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6ee763]"
+                    >
                       <span
                         aria-hidden="true"
                         className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full transition-transform group-hover:scale-110"
@@ -1456,28 +1490,25 @@ export default function HomePage() {
                             : "none",
                         }}
                       />
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <span>
+                        <span className="flex items-center gap-2">
                           <span className="font-display text-base font-bold text-white">
                             {row.title}
                           </span>
                           <span className="mono text-xs font-semibold text-white/60 tabular-nums">
                             {row.amount}
                           </span>
-                        </div>
-                        <p className="m-0 mt-0.5 text-xs leading-relaxed text-white/60">
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-white/60">
                           {row.summary}
-                        </p>
-                      </div>
-                    </div>
+                        </span>
+                      </span>
+                    </button>
 
                     <button
                       type="button"
                       disabled={!keysReady || Boolean(busyAct)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleRunTheatre(row.act);
-                      }}
+                      onClick={() => void handleRunTheatre(row.act)}
                       className="btn-pill-glass shrink-0 px-3.5 py-1.5 text-xs"
                     >
                       {isRunning ? "Running..." : "Run"}

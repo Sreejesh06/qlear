@@ -23,9 +23,10 @@
 
 ## Documentation
 
-- [README](README.md): Protocol overview, 60-second verification, live addresses, SDK/MCP APIs, and known limits
+- [README](README.md): Protocol overview, 60-second verification, live addresses, SDK/MCP APIs, baseline comparison, and mainnet upgrade path
 - [Keyless Verification](VERIFY.md): Read-only `pnpm verify:onchain` and `cast call` proof commands
-- [Judging Guide](JUDGING.md): Criteria breakdown mapped to source files, tests, and limitations
+- [Judging Guide](JUDGING.md): Criteria breakdown mapped to source files, tests, baseline comparison, and mainnet readiness
+- [Aevum Platform Feedback](FEEDBACK.md): Engineering findings and resolved constraints on Chain 44005, Kernel v3.1, and Shanghai EVM
 - [Architecture](docs/ARCHITECTURE.md): Two-plane topology, state machines, wire formats, and formal invariants
 - [Threat Model](docs/THREAT_MODEL.md): Key capability matrix, 14 attack scenarios, and prompt-injection quarantine
 - [Verification Evidence](docs/EVIDENCE.md): 27 live Chain 44005 transactions, bundler UserOperation, and test inventory

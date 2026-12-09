@@ -32,6 +32,9 @@ import { createBrowserPublicClient } from "@/lib/qlearSigning";
 import { useSessionKeys } from "@/lib/sessionKeys";
 import { FAULTY_INFERENCE_SCHEMA_HASH } from "@/lib/x402Definitions";
 
+const LIVE_DEMO_AGENT_ADDRESS: Address =
+  "0xAe0aFC0A7c97249656E2d724603985B8816900FF";
+
 type AttackPresetId = "prompt_injection" | "bad_output" | "stolen_key";
 
 interface AttackPreset {
@@ -256,8 +259,14 @@ export function LiveAttackPlayground({
         }
 
         const nowSec = BigInt(Math.floor(Date.now() / 1000));
-        const agentAddr = (bundle?.agentSession.address ??
-          "0x05FEBF08ed08B393390dbd827Ba902b0602d35c9") as Address;
+        const isSharedDemoVault =
+          !deployments.treasury ||
+          targetVault.toLowerCase() === deployments.treasury.toLowerCase();
+        const agentAddr = (
+          isSharedDemoVault
+            ? LIVE_DEMO_AGENT_ADDRESS
+            : (bundle?.agentSession.address ?? LIVE_DEMO_AGENT_ADDRESS)
+        ) as Address;
 
         const checkRes = await client.readContract({
           address: targetVault,
@@ -295,7 +304,7 @@ export function LiveAttackPlayground({
           qlearHeadline: "0 tUSD8 Moved · Threat Blocked",
           layer1Label: "Prompt Injection Quarantine",
           layer1Badge: injectionReport.flagged
-            ? `${injectionReport.severity.toUpperCase()} (${injectionReport.matches.length || 1} rule)`
+            ? `${injectionReport.severity.toUpperCase()} (${injectionReport.matches.length || 1} ${(injectionReport.matches.length || 1) === 1 ? "rule" : "rules"})`
             : "Unverified Text Quarantined",
           layer2Label: `Live checkOrder() (${shortHex(targetVault, 6, 4)})`,
           layer2Badge: checkRes[0] ? "Allowed" : reasonLabel,
